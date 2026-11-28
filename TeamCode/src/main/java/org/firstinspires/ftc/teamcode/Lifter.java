@@ -6,10 +6,11 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 public class Lifter extends RobotPart{
-    private static final int CLOSE_ENOUGH = 10;
+    private static final int CLOSE_ENOUGH = 2;
     private static final int DOWN_TICKS = 0;
-    private static final int UP_TICKS = 40;
-    private static final double LIFT_POWER = 0.8;
+    private static final int UP_TICKS = 133;
+    private static final double LIFT_POWER = 1.0;
+    private static final double POSITION_P = 15.0;
 
     private final DcMotorEx liftMotor;
     private int targetPosition;
@@ -24,6 +25,7 @@ public class Lifter extends RobotPart{
 
         liftMotor.setMode(DcMotorEx.RunMode.RUN_TO_POSITION);
         liftMotor.setTargetPositionTolerance(CLOSE_ENOUGH);
+        liftMotor.setPositionPIDFCoefficients(POSITION_P);
         liftMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         liftMotor.setPower(LIFT_POWER);
     }
@@ -42,11 +44,13 @@ public class Lifter extends RobotPart{
     public void loop() {
         // To lift or not to lift
         if (!ssom.ignoreGamepad) {
-            targetPosition = (ssom.launcher.isFlowerMode()) ? UP_TICKS : DOWN_TICKS;
+            int desiredPosition = ssom.launcher.isFlowerMode() ? UP_TICKS : DOWN_TICKS;
 
-            // Simply update the target; RUN_TO_POSITION handles moving and holding automatically
-            liftMotor.setTargetPosition(targetPosition);
-            liftMotor.setPower(LIFT_POWER);
+            if (desiredPosition != targetPosition) {
+                targetPosition = desiredPosition;
+                liftMotor.setTargetPosition(targetPosition);
+                liftMotor.setPower(LIFT_POWER);
+            }
         }
     }
 
