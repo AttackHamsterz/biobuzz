@@ -3,10 +3,11 @@ package org.firstinspires.ftc.teamcode;
 import java.util.List;
 import java.util.ArrayList;
 
-import com.pedropathing.controllers.Controller;
-import com.pedropathing.controllers.PiecewiseController;
-import com.pedropathing.utils.Utils;
-import com.qualcomm.robotcore.hardware.CRServo;
+// TURRET (removed from robot 2026-11; restore these with the turret code below)
+// import com.pedropathing.controllers.Controller;
+// import com.pedropathing.controllers.PiecewiseController;
+// import com.pedropathing.utils.Utils;
+// import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.util.Range;
 
@@ -21,8 +22,9 @@ public class Launcher extends RobotPart{
     private static final double MIN_LAUNCH_VALUE_RPM = 500;
     private static final double DEFAULT_FLOWER_RPM = 2000;
     private static final double DELTA_FLOWER_RPM = 100;
-    private static final double DEFAULT_FLOWER_ANGLE = 5;
-    private static final double DELTA_FLOWER_ANGLE = 1;
+    // TURRET: flower-mode turret angle
+    // private static final double DEFAULT_FLOWER_ANGLE = 5;
+    // private static final double DELTA_FLOWER_ANGLE = 1;
     private static final double TPS_TO_RPM = 60.0 / TPR;
     private static final double RPM_TO_TPS = TPR / 60.0;
     private double MIN_THRESHOLD_DISTANCE = 0.5;
@@ -50,30 +52,32 @@ public class Launcher extends RobotPart{
     private ArrayList<RPMEntry> distanceRPM;
     private ArrayList<RPMEntry> velocityRPM;
 
+    // TURRET (removed from robot 2026-11; launcher now fixed, shooting straight out the front).
+    // Everything marked TURRET is commented out, not deleted, so it can come back.
     // FOR AUDREY
     // These variables capture turret rotation (PID in degrees of error)
-    private static final double TURN_P = 0.01;  // Scales deg error to power
-    private static final double TURN_Small_P = 0.01;  // Scales deg error to power
-    private static final double TURN_Small_I = 0.005; // Converge on final angle
-    private static final double TURN_Small_D = 0.0;   // Dampen oscillations
-    private static final double TURN_Small_F = 0.0;   // Power to overcome friction (0.125)
-    private static final double CLOSE_ENOUGH_DEGREES = 1.0; //  A degree seems close enough
-    private static final double TURN_PID_ZONE_DEGREES = 10.0; // PID below this error, P-only above
-    private static final double ENCODER_TICS_PER_REV = 4000.0;
-    private static final double ENCODER_GEAR_RATIO = 6.75; // Small pulley 20 teeth, large pulley 135 teeth
-    private static final double ELC_SCALE_FACTOR = 1.0 / (ENCODER_TICS_PER_REV * ENCODER_GEAR_RATIO);
-    private final CRServo launchServo;
-    private final PiecewiseController launchServoController; // PID uses degrees (tune PIDF for degree error)
-    private double launchAngleDegrees;
-    private double flowerAngle = DEFAULT_FLOWER_ANGLE;
+    // private static final double TURN_P = 0.01;  // Scales deg error to power
+    // private static final double TURN_Small_P = 0.01;  // Scales deg error to power
+    // private static final double TURN_Small_I = 0.005; // Converge on final angle
+    // private static final double TURN_Small_D = 0.0;   // Dampen oscillations
+    // private static final double TURN_Small_F = 0.0;   // Power to overcome friction (0.125)
+    // private static final double CLOSE_ENOUGH_DEGREES = 1.0; //  A degree seems close enough
+    // private static final double TURN_PID_ZONE_DEGREES = 10.0; // PID below this error, P-only above
+    // private static final double ENCODER_TICS_PER_REV = 4000.0;
+    // private static final double ENCODER_GEAR_RATIO = 6.75; // Small pulley 20 teeth, large pulley 135 teeth
+    // private static final double ELC_SCALE_FACTOR = 1.0 / (ENCODER_TICS_PER_REV * ENCODER_GEAR_RATIO);
+    // private final CRServo launchServo;
+    // private final PiecewiseController launchServoController; // PID uses degrees (tune PIDF for degree error)
+    // private double launchAngleDegrees;
+    // private double flowerAngle = DEFAULT_FLOWER_ANGLE;
 
-    // Logging only: what the turret controller saw and did last loop (see LaunchLog)
     private LaunchLog log;
-    private double turretActualDeg;
-    private double turretErrorDeg;
-    private double turretPower;
-    private boolean turretInBand;
-    private boolean turretPidActive = false; // PID piece was used last loop (see updateLaunchAngle)
+    // TURRET: logging only, what the turret controller saw and did last loop (see LaunchLog)
+    // private double turretActualDeg;
+    // private double turretErrorDeg;
+    // private double turretPower;
+    // private boolean turretInBand;
+    // private boolean turretPidActive = false; // PID piece was used last loop (see updateLaunchAngle)
 
     // Enumerations and definitions
     public enum TargetMode {
@@ -104,15 +108,15 @@ public class Launcher extends RobotPart{
         target = TargetMode.HIVE;
         dummyMotor = ssom.hardwareMap.get(DcMotorEx.class, "pollenIntake");
         launchMotor = ssom.hardwareMap.get(DcMotorEx.class, "launchMotor");
-        launchServo = ssom.hardwareMap.get(CRServo.class, "launchServo");
+        // TURRET: launchServo = ssom.hardwareMap.get(CRServo.class, "launchServo");
 
         //Default to launchable until distance is outside the range.
         isLaunchable = true;
 
-        // Dummy motor has our servo encoder
-        // RUN_WITHOUT_ENCODER: this port's motor is the pollen intake. In RUN_USING_ENCODER the hub
-        // would speed-control the intake using the TURRET's encoder, slowing or reversing the track
-        // whenever the turret turns. The encoder still counts in this mode, so aiming is unaffected.
+        // Dummy motor had our turret servo encoder
+        // KEEP these even with the turret gone: this port's motor is the pollen intake, and
+        // Intake.java never sets its mode. RUN_WITHOUT_ENCODER stops the hub from speed-controlling
+        // the intake off this encoder port, which slowed or reversed the track (old stutter bug).
         dummyMotor.setMode(DcMotorEx.RunMode.STOP_AND_RESET_ENCODER);
         dummyMotor.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
 
@@ -122,12 +126,12 @@ public class Launcher extends RobotPart{
         launchMotor.setMode(DcMotorEx.RunMode.STOP_AND_RESET_ENCODER);
         launchMotor.setMode(DcMotorEx.RunMode.RUN_USING_ENCODER);
 
-        // Setup launch servo and digital encoder
-        launchServoController = Controller.piecewise(Controller.pid(TURN_Small_P, TURN_Small_I, TURN_Small_D));
-        if(TURN_Small_F != 0)
-            launchServoController.plus(Controller.proportionalFeedforward(TURN_Small_F));
-        launchServoController.put(TURN_PID_ZONE_DEGREES, Controller.proportional(TURN_P));
-        launchAngleDegrees = 0;
+        // TURRET: Setup launch servo and digital encoder
+        // launchServoController = Controller.piecewise(Controller.pid(TURN_Small_P, TURN_Small_I, TURN_Small_D));
+        // if(TURN_Small_F != 0)
+        //     launchServoController.plus(Controller.proportionalFeedforward(TURN_Small_F));
+        // launchServoController.put(TURN_PID_ZONE_DEGREES, Controller.proportional(TURN_P));
+        // launchAngleDegrees = 0;
 
         // Initial Motor speeds
         targetVelocityRPM = IDLE_RPM;
@@ -152,62 +156,64 @@ public class Launcher extends RobotPart{
         ));
     }
 
-    public double getLaunchAngleDegrees(){
-        return (((((double)dummyMotor.getCurrentPosition() * ELC_SCALE_FACTOR) % 1.0) + 1.0) % 1.0) * 360.0;
-    }
-    public void setLaunchAngleDegrees(double launchAngleDegrees){
-        this.launchAngleDegrees = (launchAngleDegrees % 360 + 360) % 360;
-    }
-    public void setLaunchAngleRadians(double launchAngleRadians) {
-        setLaunchAngleDegrees(Math.toDegrees(launchAngleRadians));
-    }
-    private void updateLaunchAngle(){
-        // Convert hardware angle to radians and normalize
-        double actualDeg = getLaunchAngleDegrees();
-        double desiredDeg = launchAngleDegrees;
-        double dir = (desiredDeg > actualDeg) ? 1.0 : -1.0;
-
-        // Shortest-path error in radians (signed)
-        double delta = Math.abs(actualDeg - desiredDeg);
-        if (delta > 180.0) {
-            delta = 360.0 - delta;
-            dir = -dir;
-        }
-        turretActualDeg = actualDeg;
-        turretErrorDeg = delta * dir;
-        turretInBand = delta < CLOSE_ENOUGH_DEGREES;
-        if (delta < CLOSE_ENOUGH_DEGREES) {
-            turretPidActive = false;
-            return;
-        }
-
-        // Pedro's PID integrates error * (time since its last call). It isn't called inside the
-        // deadband or past TURN_PID_ZONE_DEGREES (P-only there), so its first call after a gap
-        // added seconds' worth of error at once - and the time since INIT on the very first call.
-        // That wound-up integral kicked the turret into a swing it never recovered from. Reset
-        // before the first PID call after a gap so the integral only builds while it's working.
-        boolean pidZone = delta < TURN_PID_ZONE_DEGREES;
-        if (pidZone && !turretPidActive)
-            launchServoController.reset();
-        turretPidActive = pidZone;
-
-        // Setpoint close to current so PID follows shortest path
-        double turnPower = Utils.clamp(
-                    launchServoController.calculate(0, delta * dir),
-                    -1.0,
-                    1.0);
-        launchServo.setPower(turnPower);
-        turretPower = turnPower;
-    }
+    // TURRET: angle read/set and the turret controller
+    // public double getLaunchAngleDegrees(){
+    //     return (((((double)dummyMotor.getCurrentPosition() * ELC_SCALE_FACTOR) % 1.0) + 1.0) % 1.0) * 360.0;
+    // }
+    // public void setLaunchAngleDegrees(double launchAngleDegrees){
+    //     this.launchAngleDegrees = (launchAngleDegrees % 360 + 360) % 360;
+    // }
+    // public void setLaunchAngleRadians(double launchAngleRadians) {
+    //     setLaunchAngleDegrees(Math.toDegrees(launchAngleRadians));
+    // }
+    // private void updateLaunchAngle(){
+    //     // Convert hardware angle to radians and normalize
+    //     double actualDeg = getLaunchAngleDegrees();
+    //     double desiredDeg = launchAngleDegrees;
+    //     double dir = (desiredDeg > actualDeg) ? 1.0 : -1.0;
+    //
+    //     // Shortest-path error in radians (signed)
+    //     double delta = Math.abs(actualDeg - desiredDeg);
+    //     if (delta > 180.0) {
+    //         delta = 360.0 - delta;
+    //         dir = -dir;
+    //     }
+    //     turretActualDeg = actualDeg;
+    //     turretErrorDeg = delta * dir;
+    //     turretInBand = delta < CLOSE_ENOUGH_DEGREES;
+    //     if (delta < CLOSE_ENOUGH_DEGREES) {
+    //         turretPidActive = false;
+    //         return;
+    //     }
+    //
+    //     // Pedro's PID integrates error * (time since its last call). It isn't called inside the
+    //     // deadband or past TURN_PID_ZONE_DEGREES (P-only there), so its first call after a gap
+    //     // added seconds' worth of error at once - and the time since INIT on the very first call.
+    //     // That wound-up integral kicked the turret into a swing it never recovered from. Reset
+    //     // before the first PID call after a gap so the integral only builds while it's working.
+    //     boolean pidZone = delta < TURN_PID_ZONE_DEGREES;
+    //     if (pidZone && !turretPidActive)
+    //         launchServoController.reset();
+    //     turretPidActive = pidZone;
+    //
+    //     // Setpoint close to current so PID follows shortest path
+    //     double turnPower = Utils.clamp(
+    //                 launchServoController.calculate(0, delta * dir),
+    //                 -1.0,
+    //                 1.0);
+    //     launchServo.setPower(turnPower);
+    //     turretPower = turnPower;
+    // }
 
     // ---- Logging getters (LaunchLog) ----
-    public double getTurretSetpointDeg() { return launchAngleDegrees; }
-    public double getTurretActualDeg() { return turretActualDeg; }
-    public double getTurretErrorDeg() { return turretErrorDeg; }
-    public double getTurretPower() { return turretPower; }
-    public boolean isTurretInBand() { return turretInBand; }
-    // Bulk-cached read, same bulk data the turret angle comes from
-    public double getTurretTicksPerSec() { return dummyMotor.getVelocity(); }
+    // TURRET:
+    // public double getTurretSetpointDeg() { return launchAngleDegrees; }
+    // public double getTurretActualDeg() { return turretActualDeg; }
+    // public double getTurretErrorDeg() { return turretErrorDeg; }
+    // public double getTurretPower() { return turretPower; }
+    // public boolean isTurretInBand() { return turretInBand; }
+    // // Bulk-cached read, same bulk data the turret angle comes from
+    // public double getTurretTicksPerSec() { return dummyMotor.getVelocity(); }
     public double getTargetRPM() { return targetVelocityRPM; }
     public double getInterimRPM() { return interimVelocityRPM; }
     public double getCurrentRPM() { return currentVelocityRPM; }
@@ -294,10 +300,10 @@ public class Launcher extends RobotPart{
 
     @Override
     public void loop() {
-        // First step, make sure the launch servo is turned to the correct angle
-        if(target == TargetMode.HIVE && ssom.eye.activeTarget()){
-            setLaunchAngleDegrees(-ssom.eye.getTargetAngleDeg());
-        }
+        // TURRET: First step, make sure the launch servo is turned to the correct angle
+        // if(target == TargetMode.HIVE && ssom.eye.activeTarget()){
+        //     setLaunchAngleDegrees(-ssom.eye.getTargetAngleDeg());
+        // }
 
         // Flower processing
         if(!ssom.ignoreGamepad) {
@@ -306,7 +312,7 @@ public class Launcher extends RobotPart{
                 if(target == TargetMode.HIVE) {
                     target = TargetMode.FLOWER;
                     targetVelocityRPM = flowerRPM;
-                    setLaunchAngleDegrees(-flowerAngle);
+                    // TURRET: setLaunchAngleDegrees(-flowerAngle);
                 }
                 else{
                     target = TargetMode.HIVE;
@@ -323,26 +329,27 @@ public class Launcher extends RobotPart{
                     flowerRPM -= DELTA_FLOWER_RPM;
                     targetVelocityRPM = flowerRPM;
                 }
-                if(ssom.gamepad2.dpadLeftWasPressed()){
-                    flowerAngle += DELTA_FLOWER_ANGLE;
-                    setLaunchAngleDegrees(flowerAngle);
-                }
-                if(ssom.gamepad2.dpadRightWasPressed()){
-                    flowerAngle -= DELTA_FLOWER_ANGLE;
-                    setLaunchAngleDegrees(flowerAngle);
-                }
-                if(ssom.gamepad2.leftBumperWasPressed()) {
-                    setLaunchAngleDegrees(-flowerAngle);
-                }
-                if(ssom.gamepad2.rightBumperWasPressed()) {
-                    setLaunchAngleDegrees(flowerAngle);
-                }
+                // TURRET: flower-mode turret angle nudges
+                // if(ssom.gamepad2.dpadLeftWasPressed()){
+                //     flowerAngle += DELTA_FLOWER_ANGLE;
+                //     setLaunchAngleDegrees(flowerAngle);
+                // }
+                // if(ssom.gamepad2.dpadRightWasPressed()){
+                //     flowerAngle -= DELTA_FLOWER_ANGLE;
+                //     setLaunchAngleDegrees(flowerAngle);
+                // }
+                // if(ssom.gamepad2.leftBumperWasPressed()) {
+                //     setLaunchAngleDegrees(-flowerAngle);
+                // }
+                // if(ssom.gamepad2.rightBumperWasPressed()) {
+                //     setLaunchAngleDegrees(flowerAngle);
+                // }
             }
-            // User 2 can override launch angle to get the camera aiming back on track
-            else if (Math.abs(ssom.gamepad2.left_stick_y) > 0.05 || Math.abs(ssom.gamepad2.left_stick_x) >= 0.05)
-                setLaunchAngleDegrees(-Math.toDegrees(Math.atan2(-ssom.gamepad2.left_stick_y, -ssom.gamepad2.left_stick_x)) + 90.0);
+            // TURRET: User 2 can override launch angle to get the camera aiming back on track
+            // else if (Math.abs(ssom.gamepad2.left_stick_y) > 0.05 || Math.abs(ssom.gamepad2.left_stick_x) >= 0.05)
+            //     setLaunchAngleDegrees(-Math.toDegrees(Math.atan2(-ssom.gamepad2.left_stick_y, -ssom.gamepad2.left_stick_x)) + 90.0);
         }
-        updateLaunchAngle();
+        // TURRET: updateLaunchAngle();
 
         // Slew interimVelocityRPM toward targetVelocityRPM
         // Ramp UP gradually to limit inrush current; ramp DOWN instantly
@@ -368,8 +375,8 @@ public class Launcher extends RobotPart{
     @Override
     public void getTelemetry(Telemetry telemetry) {
         if((DEBUG & 16) != 0) {
-            telemetry.addData("targetLaunchAngle", launchAngleDegrees);
-            telemetry.addData("launchAngle", getLaunchAngleDegrees());
+            // TURRET: telemetry.addData("targetLaunchAngle", launchAngleDegrees);
+            // TURRET: telemetry.addData("launchAngle", getLaunchAngleDegrees());
             telemetry.addData("launchTargetVelocityRPM", targetVelocityRPM);
             telemetry.addData("launchInterimVelocityRPM", interimVelocityRPM);
             telemetry.addData("launchCurrentVelocityRPM", currentVelocityRPM);
