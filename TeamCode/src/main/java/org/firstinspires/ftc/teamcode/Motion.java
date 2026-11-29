@@ -24,10 +24,17 @@ public class Motion extends RobotPart {
     // bearing is added to the robot's heading at the moment that frame was captured, giving an
     // absolute field heading. The turn itself runs on the Pinpoint heading every loop, so the
     // ~100 ms old frames never steer directly (the moving camera overshot doing that).
-    // Starting values, to be tuned from the LaunchLog aim columns.
-    private static final double AIM_KP = 1.5;            // turn power per rad of error (HamSwerve drops |t| < 0.0175, so this ignores < ~0.7 deg)
+    // Tuned from the LaunchLog aim columns. 2026-11-28 log: the robot's turn lags the command by
+    // ~200 ms (Motion loop ~80 ms + swerve response), and KP 1.5 / max 0.6 oscillated +-25-32 deg
+    // (~0.9 s period) and never aimed. KP 0.6 keeps a stability margin for that delay.
+    private static final double AIM_KP = 0.6;            // turn power per rad of error (HamSwerve drops |t| < 0.0175, so this ignores < ~1.7 deg, inside the tolerance; stops the small wobble the 0.08 static lift caused)
     private static final double AIM_KD = 0.08;           // turn power per rad/s of turn rate (damps the swing into the target)
-    private static final double AIM_MAX_TURN = 0.6;      // cap on the auto-turn power
+    private static final double AIM_MAX_TURN = 0.35;     // cap on the auto-turn power (was 0.6: ~190 deg/s swings)
+    // Frames captured while turning fast give a poor target (heading samples are ~80 ms apart, so
+    // the capture-time heading is off by several degrees); they keep the target alive but don't
+    // move it. Accepted frames are blended in rather than replacing the target outright.
+    private static final double AIM_TARGET_MAX_RATE_DPS = 60.0; // ignore frames for the target above this turn rate
+    private static final double AIM_TARGET_BLEND = 0.5;  // fraction of each new measurement taken into the target (1 = no smoothing)
     private static final double AIM_TOLERANCE_DEG = 2.0; // aimed when the error is under this...
     private static final double AIM_RATE_TOLERANCE_DPS = 15.0; // ...and the robot is turning slower than this
     private static final int AIM_TARGET_TIMEOUT_MS = 750; // forget the target this long after the last fresh frame (int so LaunchLog records it)
@@ -53,7 +60,7 @@ public class Motion extends RobotPart {
     private boolean aimTargetValid = false;
     private double aimHiveRad;        // field heading that points the robot center at the hive
     private double aimDistanceIn;     // distance to the hive at that measurement
-    private long aimCaptureNs;        // capture time of that measurement
+    private long aimSeenNs;           // capture time of the latest frame with the hive in it (used or not)
 
     private volatile boolean aimed = false;
     private volatile int aimState = AIM_OFF;
@@ -212,15 +219,24 @@ public class Motion extends RobotPart {
         if (m != null && m.seq != lastAimSeq) {
             lastAimSeq = m.seq;
             double headingAtCapture = headingAt(m.captureNs);
+            boolean turningFast = Math.abs(Math.toDegrees(follower.velocity().omega)) > AIM_TARGET_MAX_RATE_DPS;
             if (!Double.isNaN(headingAtCapture)) {
-                // Positive bearing = hive to the right (clockwise); Pedro heading is CCW positive
-                aimHiveRad = wrap(headingAtCapture - Math.toRadians(m.bearingDeg));
-                aimDistanceIn = m.distanceIn;
-                aimCaptureNs = m.captureNs;
-                aimTargetValid = true;
+                if (aimTargetValid && turningFast) {
+                    // Hive still in view: keep the target alive, but don't move it
+                    aimSeenNs = m.captureNs;
+                } else {
+                    // Positive bearing = hive to the right (clockwise); Pedro heading is CCW positive
+                    double measured = wrap(headingAtCapture - Math.toRadians(m.bearingDeg));
+                    aimHiveRad = aimTargetValid
+                            ? wrap(aimHiveRad + AIM_TARGET_BLEND * wrap(measured - aimHiveRad))
+                            : measured;
+                    aimDistanceIn = m.distanceIn;
+                    aimSeenNs = m.captureNs;
+                    aimTargetValid = true;
+                }
             }
         }
-        if (aimTargetValid && now - aimCaptureNs > AIM_TARGET_TIMEOUT_MS * 1_000_000L)
+        if (aimTargetValid && now - aimSeenNs > AIM_TARGET_TIMEOUT_MS * 1_000_000L)
             aimTargetValid = false;
     }
 
