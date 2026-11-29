@@ -148,7 +148,8 @@ public class Launcher extends RobotPart{
         // Table of distances in meters to RPM
         distanceRPM = new ArrayList<>(List.of(
                 new RPMEntry(1.0, 3000),
-                new RPMEntry(2.00, 3500)
+                new RPMEntry(2.00, 3300),
+                new RPMEntry(3.00, 3500)
         ));
     }
 
