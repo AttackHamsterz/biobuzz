@@ -18,8 +18,9 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Per-loop CSV log of the launching mechanism (turret aim, camera, flywheel, gate, intake), to
- * diagnose aim jitter and track stutter. Written to /sdcard/FIRST/launchlogs on the Control Hub;
+ * Per-loop CSV log of the launching mechanism (camera, flywheel, gate, intake), to
+ * diagnose aim jitter and track stutter. The turret came off 2026-11 and the camera is parked
+ * straight ahead, so the columns marked (removed) below are commented out in COLUMNS and row(). Written to /sdcard/FIRST/launchlogs on the Control Hub;
  * pull it with adb. Diagnostic only: it reads values and changes nothing.
  *
  * Launcher opens it in start(), writes a row at the end of each launcher loop (~20 ms, on the
@@ -29,18 +30,19 @@ import java.util.Locale;
  *
  * Columns:
  *   t, dt            seconds since start, ms since previous row
- *   turretSetDeg     turret target angle (0-360), from the camera or driver 2
- *   turretActDeg     turret encoder angle (0-360)
- *   turretErrDeg     signed shortest-path error the turret controller saw
- *   turretPwr        power the turret servo is ACTUALLY getting (the last one set; inside the
+ *   (removed) turretSetDeg     turret target angle (0-360), from the camera or driver 2
+ *   (removed) turretActDeg     turret encoder angle (0-360)
+ *   (removed) turretErrDeg     signed shortest-path error the turret controller saw
+ *   (removed) turretPwr        power the turret servo is ACTUALLY getting (the last one set; inside the
  *                    deadband the code doesn't update it)
- *   turretInBand     1 if inside the 1 deg deadband
- *   turretTps        turret encoder ticks/s (75 ticks/deg). This encoder is on the pollenIntake
+ *   (removed) turretInBand     1 if inside the 1 deg deadband
+ *   (removed) turretTps        turret encoder ticks/s (75 ticks/deg). This encoder is on the pollenIntake
  *                    port, so it is also the speed the hub's pollen-track speed loop sees
- *   camCmdDeg        camera angle Eye assumes (last commanded servo position, not measured)
- *   camTgtDeg        Eye's new aim angle (turret follows -camTgtDeg in hive mode)
- *   camErrDeg        error Eye measured from the frame
- *   camMoved         1 if Eye moved the camera servo this Eye loop
+ *   (removed) camCmdDeg        camera angle Eye assumes (last commanded servo position, not measured)
+ *   (removed) camTgtDeg        Eye's new aim angle (turret follows -camTgtDeg in hive mode)
+ *   camErrDeg        error Eye measured from the frame; with the camera parked straight ahead
+ *                    this is the hive's bearing off the robot's nose
+ *   (removed) camMoved         1 if Eye moved the camera servo this Eye loop
  *   hasTarget        1 if Eye has an aim fiducial
  *   frameNew         1 if Eye's last result was a new Limelight frame (not a repeat)
  *   frameAgeMs       age of that frame when Eye used it (staleness + capture + pipeline latency)
@@ -52,12 +54,20 @@ import java.util.Locale;
  *   pollenPwr, nectarPwr   commanded intake power
  *   pollenAmps, nectarAmps intake motor current (blank unless LOG_CURRENT)
  *   mode             0 = hive, 1 = flower
- *   g1LB..g2Stick    driver inputs (bumpers 0/1, triggers 0-1, g2Stick = turret override active)
- *   camFresh         1 if Eye acted on a fresh measurement (new frame, changed aim point)
- *   camCapDeg        camera angle Eye looked up for that frame's capture time (last fresh one)
+ *   g1LB..g2RT       driver inputs (bumpers 0/1, triggers 0-1)
+ *   (removed) g2Stick          turret override active
+ *   camFresh         1 if Eye got a fresh measurement (new frame, changed aim point)
+ *   (removed) camCapDeg        camera angle Eye looked up for that frame's capture time (last fresh one)
  *   aimId            first center tag Eye aimed from (-1 = none)
  *   aimTags          2 if its partner center tag was averaged in (aim = midpoint), else 1
  *   centerSeen       how many of our center tags were in view
+ *   aimState         Motion auto-aim: 0 off, 1 turning, 2 driver override, 3 no target
+ *   aimed            1 if Motion reports aimed (within tolerance, nearly still)
+ *   headingDeg       Pinpoint heading (CCW positive)
+ *   aimTgtDeg        heading auto-aim is turning to (hive + lane offset), blank if none
+ *   aimErrDeg        aimTgtDeg - headingDeg, wrapped
+ *   turnRateDps      Pinpoint turn rate
+ *   aimTurn          turn power auto-aim sent (0 unless turning)
  */
 public class LaunchLog {
     public static final String DIR = "/sdcard/FIRST/launchlogs";
@@ -66,13 +76,19 @@ public class LaunchLog {
     // default so logging doesn't slow the launcher loop.
     public static final boolean LOG_CURRENT = false;
 
+    // TURRET / CAMERA AIM columns (turretSetDeg..turretTps, camCmdDeg, camTgtDeg, camMoved, g2Stick,
+    // camCapDeg) are commented out below; restore them in COLUMNS and row() together.
     private static final String COLUMNS = "t,dt,"
-            + "turretSetDeg,turretActDeg,turretErrDeg,turretPwr,turretInBand,turretTps,"
-            + "camCmdDeg,camTgtDeg,camErrDeg,camMoved,hasTarget,frameNew,frameAgeMs,frames,aimX,aimY,"
+            // + "turretSetDeg,turretActDeg,turretErrDeg,turretPwr,turretInBand,turretTps,"
+            // + "camCmdDeg,camTgtDeg,camErrDeg,camMoved,hasTarget,frameNew,frameAgeMs,frames,aimX,aimY,"
+            + "camErrDeg,hasTarget,frameNew,frameAgeMs,frames,aimX,aimY,"
             + "flyTgtRpm,flyCmdRpm,flyActRpm,ready,"
             + "gatePos,pollenPwr,nectarPwr,pollenAmps,nectarAmps,"
-            + "mode,g1LB,g1RB,g1LT,g1RT,g2LT,g2RT,g2Stick,"
-            + "camFresh,camCapDeg,aimId,aimTags,centerSeen";
+            // + "mode,g1LB,g1RB,g1LT,g1RT,g2LT,g2RT,g2Stick,"
+            + "mode,g1LB,g1RB,g1LT,g1RT,g2LT,g2RT,"
+            // + "camFresh,camCapDeg,aimId,aimTags,centerSeen";
+            + "camFresh,aimId,aimTags,centerSeen,"
+            + "aimState,aimed,headingDeg,aimTgtDeg,aimErrDeg,turnRateDps,aimTurn";
 
     private final StandardSetupOpMode ssom;
     private BufferedWriter out;
@@ -115,20 +131,20 @@ public class LaunchLog {
         sb.append(f((now - startNs) * 1e-9)).append(',').append(f((now - lastNs) * 1e-6));
         lastNs = now;
 
-        // Turret
-        d(l.getTurretSetpointDeg());
-        d(l.getTurretActualDeg());
-        d(l.getTurretErrorDeg());
-        d(l.getTurretPower());
-        b(l.isTurretInBand());
-        d(l.getTurretTicksPerSec());
+        // TURRET:
+        // d(l.getTurretSetpointDeg());
+        // d(l.getTurretActualDeg());
+        // d(l.getTurretErrorDeg());
+        // d(l.getTurretPower());
+        // b(l.isTurretInBand());
+        // d(l.getTurretTicksPerSec());
 
         // Camera
         if (e != null) {
-            d(e.getCamAngleDeg());
-            d(e.getTargetAngleDeg());
+            // CAMERA AIM: d(e.getCamAngleDeg());
+            // CAMERA AIM: d(e.getTargetAngleDeg());
             d(e.getLastDegreeToTurn());
-            b(e.getLastCamMoved());
+            // CAMERA AIM: b(e.getLastCamMoved());
             b(e.activeTarget());
             b(e.getLastFrameNew());
             d(e.getLastFrameAgeMs());
@@ -141,7 +157,8 @@ public class LaunchLog {
                 sb.append(",,");
             }
         } else {
-            sb.append(",,,,,,,,,");
+            // CAMERA AIM: sb.append(",,,,,,,,,");  (was one short of its 10 columns)
+            sb.append(",,,,,,,"); // 7 camera columns
         }
 
         // Flywheel
@@ -173,17 +190,32 @@ public class LaunchLog {
         d(g1.right_trigger);
         d(g2.left_trigger);
         d(g2.right_trigger);
-        b(Math.abs(g2.left_stick_y) > 0.05 || Math.abs(g2.left_stick_x) >= 0.05);
+        // TURRET: b(Math.abs(g2.left_stick_y) > 0.05 || Math.abs(g2.left_stick_x) >= 0.05);
 
         // Camera fix diagnostics (appended so earlier columns keep their positions)
         if (e != null) {
             b(e.getLastFresh());
-            d(e.getLastCamAtCaptureDeg());
+            // CAMERA AIM: d(e.getLastCamAtCaptureDeg());
             sb.append(',').append(e.getLastAimId());
             sb.append(',').append(e.getLastAimTags());
             sb.append(',').append(e.getLastCenterSeen());
         } else {
-            sb.append(",,,,,");
+            // CAMERA AIM: sb.append(",,,,,");
+            sb.append(",,,,");
+        }
+
+        // Robot auto-aim (Motion)
+        Motion m = ssom.motion;
+        if (m != null) {
+            sb.append(',').append(m.getAimState());
+            b(m.isAimed());
+            d(m.getHeadingDeg());
+            d(m.getAimTargetDeg());
+            d(m.getAimErrorDeg());
+            d(m.getTurnRateDps());
+            d(m.getAimTurn());
+        } else {
+            sb.append(",,,,,,,");
         }
 
         try {
@@ -226,6 +258,7 @@ public class LaunchLog {
         lines.add("LaunchLog.LOG_CURRENT=" + LOG_CURRENT);
         constants(Launcher.class, lines);
         constants(Eye.class, lines);
+        constants(Motion.class, lines);
         constants(Intake.class, lines);
         constants(BallStopper.class, lines);
         Collections.sort(lines);
