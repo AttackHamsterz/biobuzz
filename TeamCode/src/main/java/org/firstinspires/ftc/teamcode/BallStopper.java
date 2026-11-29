@@ -51,11 +51,16 @@ public class BallStopper extends RobotPart {
             // re-checking raw ready every loop closed the gate and stopped the feed mid-ball.
             // Intake's launch feed uses this same flag (isLaunching). Updated before the hold
             // below so Intake always sees the current value.
+            // Hive shots also wait for Motion's auto-aim (the turret is gone, so the robot turns
+            // to the hive), unless no hive tags are being read: then they fire on the flywheel
+            // alone and the driver aims. Flower mode doesn't aim. Once latched, the gate stays
+            // open while the bumper is held; Motion keeps holding the heading in the meantime.
             boolean launchHeld = ssom.gamepad1.right_bumper || ssom.gamepad1.left_bumper
                     || ssom.gamepad2.right_bumper || ssom.gamepad2.left_bumper;
+            boolean aimOk = ssom.launcher.isFlowerMode() || ssom.motion == null || ssom.motion.aimAllowsLaunch();
             if (!launchHeld)
                 launching = false;
-            else if (ssom.launcher.launchReady())
+            else if (ssom.launcher.launchReady() && aimOk)
                 launching = true;
 
             // Has it been long enough to check again

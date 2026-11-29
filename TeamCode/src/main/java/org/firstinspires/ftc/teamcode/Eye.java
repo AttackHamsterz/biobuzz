@@ -15,15 +15,22 @@ import java.util.List;
 
 public class Eye extends RobotPart {
     private static final double HIVE_UP_HEIGHT = 0.85;
-    private static final double CLOSE_ENOUGH_DEGREES = 2.0; // Seems close enough
-    // Fraction of the measured error to correct per fresh measurement. The correction is now
-    // applied to where the camera pointed when the frame was captured (not the latest command),
-    // so 1.0 means "aim straight at it". Was 0.4 on the old add-to-last-command scheme.
-    private static final double FRACTIONAL_CORRECTION = 1.0;
-    // Frame age covers capture -> Control Hub. This adds the camera servo's own travel delay.
-    // 2026-11-27 log: commands showed up in the camera's error ~110-150 ms later, frames ~108 ms old.
-    private static final double CAM_SERVO_LAG_MS = 25.0;
-    private static final double CAM_LIMIT_DEG = 175.0; // servo travel each way (see calcPowerFromAngle)
+    // Servo position that points the camera straight out the front. Robot orientation to the hive
+    // trusts this, so check it on the bench: robot square to the hive center tags, HiveBearingDeg
+    // and "aim x" telemetry should read ~0. If not, nudge this by 1/350 (~0.00286) per degree.
+    private static final double CAM_CENTER_POSITION = 0.5;
+
+    // CAMERA AIM (camera now parked straight ahead at CAM_CENTER_POSITION since the turret came off 2026-11).
+    // Everything marked CAMERA AIM is commented out, not deleted, so it can come back with the turret.
+    // private static final double CLOSE_ENOUGH_DEGREES = 2.0; // Seems close enough
+    // // Fraction of the measured error to correct per fresh measurement. The correction is now
+    // // applied to where the camera pointed when the frame was captured (not the latest command),
+    // // so 1.0 means "aim straight at it". Was 0.4 on the old add-to-last-command scheme.
+    // private static final double FRACTIONAL_CORRECTION = 1.0;
+    // // Frame age covers capture -> Control Hub. This adds the camera servo's own travel delay.
+    // // 2026-11-27 log: commands showed up in the camera's error ~110-150 ms later, frames ~108 ms old.
+    // private static final double CAM_SERVO_LAG_MS = 25.0;
+    // private static final double CAM_LIMIT_DEG = 175.0; // servo travel each way (see calcPowerFromAngle)
 
     private final Servo camServo;
     private final Limelight3A limelight;
@@ -34,12 +41,14 @@ public class Eye extends RobotPart {
 
     private boolean activeTarget = false;
     private boolean flowerHiveUp = false; // Game starts with non flower hive up
-    private double currentCamAngleDeg;
-    private double targetCamAngleDeg;
+    // CAMERA AIM:
+    // private double currentCamAngleDeg;
+    // private double targetCamAngleDeg;
 
     // Logging only (read by LaunchLog from the launcher thread)
+    // With the camera parked straight ahead, this is the hive's bearing off the robot's nose (deg)
     private volatile double lastDegreeToTurn;
-    private volatile boolean lastCamMoved;
+    // CAMERA AIM: private volatile boolean lastCamMoved;
     private volatile boolean lastFrameNew;
     private volatile double lastFrameAgeMs = Double.NaN;
     private volatile int frameCount;
@@ -48,17 +57,40 @@ public class Eye extends RobotPart {
     private volatile int lastAimId = -1;
     private volatile int lastAimTags;
     private volatile int lastCenterSeen;
-    private volatile double lastCamAtCaptureDeg = Double.NaN;
+    // CAMERA AIM: private volatile double lastCamAtCaptureDeg = Double.NaN;
 
     // Last aim measurement acted on; Limelight often republishes the same one
     private double prevAimX = Double.NaN;
     private double prevAimY = Double.NaN;
 
-    // Recent camera commands (time, angle), to look up where the camera pointed at frame capture
-    private static final int CMD_HIST = 32;
-    private final long[] cmdTimeMs = new long[CMD_HIST];
-    private final double[] cmdAngleDeg = new double[CMD_HIST];
-    private int cmdCount = 0;
+    /**
+     * One fresh hive measurement, for Motion's auto-aim (read from the Motion thread).
+     * bearingDeg: hive center off the robot's nose, positive = hive to the RIGHT (clockwise),
+     * the same sign the camera/turret aiming used. captureNs: System.nanoTime() when the frame
+     * was captured (fetch time minus the frame's age). distanceIn: floor-plane distance to the
+     * aim point (for the lane offsets). seq changes with every new measurement.
+     */
+    public static final class AimMeasurement {
+        public final double bearingDeg;
+        public final double distanceIn;
+        public final long captureNs;
+        public final int seq;
+
+        AimMeasurement(double bearingDeg, double distanceIn, long captureNs, int seq) {
+            this.bearingDeg = bearingDeg;
+            this.distanceIn = distanceIn;
+            this.captureNs = captureNs;
+            this.seq = seq;
+        }
+    }
+    private volatile AimMeasurement aimMeasurement = null;
+    private int aimSeq = 0;
+
+    // CAMERA AIM: Recent camera commands (time, angle), to look up where the camera pointed at frame capture
+    // private static final int CMD_HIST = 32;
+    // private final long[] cmdTimeMs = new long[CMD_HIST];
+    // private final double[] cmdAngleDeg = new double[CMD_HIST];
+    // private int cmdCount = 0;
     public enum Mode {
         LOCATE_POLLEN(0),    // Locating the pollen
         FIND_HIVE(1),       // Finding the fiducials
@@ -117,9 +149,11 @@ public class Eye extends RobotPart {
 
     @Override
     public void init() {
-        camServo.setPosition(0.5);
-        currentCamAngleDeg = 0;
-        targetCamAngleDeg = 0;
+        // Park the camera straight ahead (it no longer moves). This is the only camServo command.
+        camServo.setPosition(CAM_CENTER_POSITION);
+        // CAMERA AIM:
+        // currentCamAngleDeg = 0;
+        // targetCamAngleDeg = 0;
     }
 
     @Override
@@ -140,7 +174,8 @@ public class Eye extends RobotPart {
         if (mode == Mode.FIND_HIVE) {
             // Get results and latest servo position closest to results fetch
             LLResult resultInUse = limelight.getLatestResult();
-            currentCamAngleDeg = calcAngleFromPower(camServo.getPosition());
+            long fetchNs = System.nanoTime(); // the frame's age is measured from here
+            // CAMERA AIM: currentCamAngleDeg = calcAngleFromPower(camServo.getPosition());
             double degreeToTurn = 0;
 
             // Logging only: is this a new frame, and how old is it
@@ -294,14 +329,8 @@ public class Eye extends RobotPart {
 
             }
 
-            // Here we update the camera position
-            // TODO - Handle wrap around
-            // Only act on a fresh measurement: a new frame whose aim point changed. The frame is
-            // ~100 ms old, so the error is measured from where the camera pointed back then, not
-            // from the latest command. Correcting from the latest command re-applied the same
-            // error every loop until the camera's own move showed up, and it overshot.
-            long nowMs = System.currentTimeMillis();
-            boolean moveCam = false;
+            // Fresh measurement: a new frame whose aim point changed (Limelight often republishes
+            // the same one). Kept with the camera parked - robot orientation will need it.
             lastDegreeToTurn = degreeToTurn;
             lastFresh = false;
             if (foundAimPoint && lastFrameNew
@@ -309,30 +338,47 @@ public class Eye extends RobotPart {
                 prevAimX = aimResult.x;
                 prevAimY = aimResult.y;
                 lastFresh = true;
-                double camAtCapture = commandedAngleAt(
-                        nowMs - (long) (lastFrameAgeMs + CAM_SERVO_LAG_MS));
-                lastCamAtCaptureDeg = camAtCapture;
-                double desired = Math.max(-CAM_LIMIT_DEG, Math.min(CAM_LIMIT_DEG,
-                        camAtCapture + FRACTIONAL_CORRECTION * degreeToTurn));
-                // Inside the band, hold the target so neither camera nor turret chase frame noise
-                if (Math.abs(desired - targetCamAngleDeg) > CLOSE_ENOUGH_DEGREES) {
-                    targetCamAngleDeg = desired;
-                    moveCam = true;
-                }
+
+                // Publish for Motion's auto-aim, stamped with when the frame was captured
+                long ageNs = Double.isNaN(lastFrameAgeMs) ? 0 : (long) (lastFrameAgeMs * 1e6);
+                double distanceIn = Math.hypot(aimResult.unit.toInches(aimResult.x),
+                        aimResult.unit.toInches(aimResult.y));
+                aimMeasurement = new AimMeasurement(degreeToTurn, distanceIn, fetchNs - ageNs, ++aimSeq);
             }
-            if(!ssom.ignoreGamepad) {
-                if (Math.abs(ssom.gamepad2.left_stick_y) > 0.05 || Math.abs(ssom.gamepad2.left_stick_x) >= 0.05) {
-                    targetCamAngleDeg = Math.toDegrees(Math.atan2(-ssom.gamepad2.left_stick_y, -ssom.gamepad2.left_stick_x)) - 90.0;
-                    if (targetCamAngleDeg < -180) targetCamAngleDeg += 360.0;
-                    if (targetCamAngleDeg > 180) targetCamAngleDeg -= 360.0;
-                    moveCam = true;
-                }
-            }
-            lastCamMoved = moveCam;
-            if (moveCam) {
-                camServo.setPosition(calcPowerFromAngle(targetCamAngleDeg));
-                recordCommand(nowMs, targetCamAngleDeg);
-            }
+
+            // CAMERA AIM: Here we update the camera position
+            // // TODO - Handle wrap around
+            // // Only act on a fresh measurement: a new frame whose aim point changed. The frame is
+            // // ~100 ms old, so the error is measured from where the camera pointed back then, not
+            // // from the latest command. Correcting from the latest command re-applied the same
+            // // error every loop until the camera's own move showed up, and it overshot.
+            // long nowMs = System.currentTimeMillis();
+            // boolean moveCam = false;
+            // if (lastFresh) {
+            //     double camAtCapture = commandedAngleAt(
+            //             nowMs - (long) (lastFrameAgeMs + CAM_SERVO_LAG_MS));
+            //     lastCamAtCaptureDeg = camAtCapture;
+            //     double desired = Math.max(-CAM_LIMIT_DEG, Math.min(CAM_LIMIT_DEG,
+            //             camAtCapture + FRACTIONAL_CORRECTION * degreeToTurn));
+            //     // Inside the band, hold the target so neither camera nor turret chase frame noise
+            //     if (Math.abs(desired - targetCamAngleDeg) > CLOSE_ENOUGH_DEGREES) {
+            //         targetCamAngleDeg = desired;
+            //         moveCam = true;
+            //     }
+            // }
+            // if(!ssom.ignoreGamepad) {
+            //     if (Math.abs(ssom.gamepad2.left_stick_y) > 0.05 || Math.abs(ssom.gamepad2.left_stick_x) >= 0.05) {
+            //         targetCamAngleDeg = Math.toDegrees(Math.atan2(-ssom.gamepad2.left_stick_y, -ssom.gamepad2.left_stick_x)) - 90.0;
+            //         if (targetCamAngleDeg < -180) targetCamAngleDeg += 360.0;
+            //         if (targetCamAngleDeg > 180) targetCamAngleDeg -= 360.0;
+            //         moveCam = true;
+            //     }
+            // }
+            // lastCamMoved = moveCam;
+            // if (moveCam) {
+            //     camServo.setPosition(calcPowerFromAngle(targetCamAngleDeg));
+            //     recordCommand(nowMs, targetCamAngleDeg);
+            // }
         }
         else if (mode == Mode.LOCATE_POLLEN) {
 
@@ -360,23 +406,24 @@ public class Eye extends RobotPart {
         return id == 31 || id == 32 || id == 35 || id == 36;
     }
 
-    private void recordCommand(long timeMs, double angleDeg) {
-        int i = cmdCount % CMD_HIST;
-        cmdTimeMs[i] = timeMs;
-        cmdAngleDeg[i] = angleDeg;
-        cmdCount++;
-    }
-
-    /** The camera angle most recently commanded at or before timeMs. */
-    private double commandedAngleAt(long timeMs) {
-        if (cmdCount == 0) return currentCamAngleDeg;
-        int n = Math.min(cmdCount, CMD_HIST);
-        for (int k = 1; k <= n; k++) {
-            int i = (cmdCount - k) % CMD_HIST;
-            if (cmdTimeMs[i] <= timeMs) return cmdAngleDeg[i];
-        }
-        return cmdAngleDeg[(cmdCount - n) % CMD_HIST]; // older than history: oldest known
-    }
+    // CAMERA AIM: command history for the moving camera
+    // private void recordCommand(long timeMs, double angleDeg) {
+    //     int i = cmdCount % CMD_HIST;
+    //     cmdTimeMs[i] = timeMs;
+    //     cmdAngleDeg[i] = angleDeg;
+    //     cmdCount++;
+    // }
+    //
+    // /** The camera angle most recently commanded at or before timeMs. */
+    // private double commandedAngleAt(long timeMs) {
+    //     if (cmdCount == 0) return currentCamAngleDeg;
+    //     int n = Math.min(cmdCount, CMD_HIST);
+    //     for (int k = 1; k <= n; k++) {
+    //         int i = (cmdCount - k) % CMD_HIST;
+    //         if (cmdTimeMs[i] <= timeMs) return cmdAngleDeg[i];
+    //     }
+    //     return cmdAngleDeg[(cmdCount - n) % CMD_HIST]; // older than history: oldest known
+    // }
 
     public boolean nonFlowerUp(){
         return !flowerHiveUp;
@@ -390,20 +437,26 @@ public class Eye extends RobotPart {
         return activeTarget;
     }
 
-    public double getTargetAngleDeg(){
-        return targetCamAngleDeg;
+    /** Latest fresh hive measurement, or null if none yet (see AimMeasurement). */
+    public AimMeasurement getAimMeasurement() {
+        return aimMeasurement;
     }
 
+    // CAMERA AIM:
+    // public double getTargetAngleDeg(){
+    //     return targetCamAngleDeg;
+    // }
+
     // ---- Logging getters (LaunchLog) ----
-    public double getCamAngleDeg() { return currentCamAngleDeg; }
+    // CAMERA AIM: public double getCamAngleDeg() { return currentCamAngleDeg; }
     public double getLastDegreeToTurn() { return lastDegreeToTurn; }
-    public boolean getLastCamMoved() { return lastCamMoved; }
+    // CAMERA AIM: public boolean getLastCamMoved() { return lastCamMoved; }
     public boolean getLastFrameNew() { return lastFrameNew; }
     public double getLastFrameAgeMs() { return lastFrameAgeMs; }
     public int getFrameCount() { return frameCount; }
     public Position getAimResult() { return aimResult; }
     public boolean getLastFresh() { return lastFresh; }
-    public double getLastCamAtCaptureDeg() { return lastCamAtCaptureDeg; }
+    // CAMERA AIM: public double getLastCamAtCaptureDeg() { return lastCamAtCaptureDeg; }
     public int getLastAimId() { return lastAimId; }
     public int getLastAimTags() { return lastAimTags; }
     public int getLastCenterSeen() { return lastCenterSeen; }
@@ -427,8 +480,9 @@ public class Eye extends RobotPart {
     public void getTelemetry(Telemetry telemetry) {
         if((DEBUG & 4) != 0) {
             telemetry.addData("Mode", this.mode);
-            telemetry.addData("CamAngle",currentCamAngleDeg);
-            telemetry.addData("TargetAngle",targetCamAngleDeg);
+            // CAMERA AIM: telemetry.addData("CamAngle",currentCamAngleDeg);
+            // CAMERA AIM: telemetry.addData("TargetAngle",targetCamAngleDeg);
+            telemetry.addData("HiveBearingDeg", activeTarget ? lastDegreeToTurn : Double.NaN);
             telemetry.addData("FlowerHiveUp", flowerHiveUp);
             Position temp = aimResult;
             if(temp != null){

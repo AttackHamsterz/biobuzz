@@ -18,6 +18,51 @@ public class Motion extends RobotPart {
 
     private boolean turtleMode = false;
 
+    // ---- Hive auto-aim (TeleOp only) ----
+    // Holding a gamepad1 launch bumper in hive mode turns the robot to face the hive; BallStopper
+    // only opens the gate once isAimed(). The camera sets WHERE to point: each fresh frame's
+    // bearing is added to the robot's heading at the moment that frame was captured, giving an
+    // absolute field heading. The turn itself runs on the Pinpoint heading every loop, so the
+    // ~100 ms old frames never steer directly (the moving camera overshot doing that).
+    // Starting values, to be tuned from the LaunchLog aim columns.
+    private static final double AIM_KP = 1.5;            // turn power per rad of error (HamSwerve drops |t| < 0.0175, so this ignores < ~0.7 deg)
+    private static final double AIM_KD = 0.08;           // turn power per rad/s of turn rate (damps the swing into the target)
+    private static final double AIM_MAX_TURN = 0.6;      // cap on the auto-turn power
+    private static final double AIM_TOLERANCE_DEG = 2.0; // aimed when the error is under this...
+    private static final double AIM_RATE_TOLERANCE_DPS = 15.0; // ...and the robot is turning slower than this
+    private static final int AIM_TARGET_TIMEOUT_MS = 750; // forget the target this long after the last fresh frame (int so LaunchLog records it)
+    // Launch lanes are 2.5 in either side of center, both shooting straight forward. Holding only
+    // the pollen (left) or nectar (right) bumper aims that lane at the hive: asin(offset / distance).
+    // Both bumpers aim the center. Set to 0 to aim the robot center for every shot.
+    private static final double LANE_OFFSET_IN = 2.5;
+
+    // Aim state, published for BallStopper and LaunchLog (other threads)
+    public static final int AIM_OFF = 0;       // no launch bumper held, or flower mode
+    public static final int AIM_TURNING = 1;   // auto-turning to the hive
+    public static final int AIM_DRIVER = 2;    // driver is using the right stick: driver wins, not aimed
+    public static final int AIM_NO_TARGET = 3; // no recent hive measurement: driver keeps rotation and aims by hand
+
+    // Heading history, to look up the heading when a frame was captured
+    private static final int HEADING_HIST = 64; // ~1.3-2 s of loops; frames are ~100-150 ms old
+    private final long[] headingTimeNs = new long[HEADING_HIST];
+    private final double[] headingRad = new double[HEADING_HIST];
+    private int headingCount = 0;
+
+    // Current hive target (Motion thread only)
+    private int lastAimSeq = -1;
+    private boolean aimTargetValid = false;
+    private double aimHiveRad;        // field heading that points the robot center at the hive
+    private double aimDistanceIn;     // distance to the hive at that measurement
+    private long aimCaptureNs;        // capture time of that measurement
+
+    private volatile boolean aimed = false;
+    private volatile int aimState = AIM_OFF;
+    private volatile double aimTargetDeg = Double.NaN; // includes the lane offset
+    private volatile double aimErrorDeg = Double.NaN;
+    private volatile double headingDeg = Double.NaN;
+    private volatile double turnRateDps = Double.NaN;
+    private volatile double aimTurn = 0;
+
     public Motion(StandardSetupOpMode ssom){
         this.ssom = ssom;
         follower = Constants.create(ssom.hardwareMap);
@@ -35,6 +80,7 @@ public class Motion extends RobotPart {
             follower.setPose(new Pose(0, 0, 0));
             follower.manual(0, 0, 0);
             follower.update();
+            recordHeading();
         }
     }
 
@@ -83,14 +129,145 @@ public class Motion extends RobotPart {
             f = conditionInput(rawForward * scale);
             s = conditionInput(rawLateral * scale);
             t = conditionInput(rawHeading * scale);
+
+            // Auto-aim may replace the rotation (translation stays with the driver)
+            t = applyAim(t);
+
             boolean inDeadzone = (f == 0.0 && s == 0.0 && t == 0.0);
             if (inDeadzone)
                 follower.manual(0, 0, 0);
             else
                 follower.manual(f, s, t);
             follower.update();
+            recordHeading();
         }
     }
+
+    // ---- Auto-aim ----
+
+    /** True while auto-aim has the robot on the hive (within tolerance and nearly still). */
+    public boolean isAimed() { return aimed; }
+
+    /**
+     * Whether a hive shot may fire as far as aiming goes: aimed, or no hive target at all (tags
+     * blocked or not in view), in which case the driver aims by hand and the shot fires on the
+     * flywheel alone, as before the turret came off. While a target is known, it waits for aim.
+     */
+    public boolean aimAllowsLaunch() { return aimed || aimState == AIM_NO_TARGET; }
+
+    /**
+     * Picks up new hive measurements, then, while a gamepad1 launch bumper is held in hive mode,
+     * returns the auto-turn power instead of the driver's. Returns driverTurn unchanged otherwise.
+     */
+    private double applyAim(double driverTurn) {
+        long now = System.nanoTime();
+        boolean hiveMode = ssom.launcher != null && !ssom.launcher.isFlowerMode();
+        updateAimTarget(now, hiveMode);
+
+        double heading = follower.pose().heading();
+        double rate = follower.velocity().omega; // rad/s, CCW positive (same sense as heading)
+        headingDeg = Math.toDegrees(heading);
+        turnRateDps = Math.toDegrees(rate);
+
+        boolean pollen = ssom.gamepad1.left_bumper;
+        boolean nectar = ssom.gamepad1.right_bumper;
+        if (!(pollen || nectar) || !hiveMode) {
+            publishAim(AIM_OFF, false, Double.NaN, Double.NaN, 0);
+            return driverTurn;
+        }
+        if (!aimTargetValid) {
+            publishAim(AIM_NO_TARGET, false, Double.NaN, Double.NaN, 0);
+            return driverTurn;
+        }
+
+        // Lane offset: pollen sits left of center, so the robot turns clockwise (heading down)
+        // to put the pollen lane on the hive; nectar the opposite. Both bumpers: center.
+        double laneRad = 0;
+        if (LANE_OFFSET_IN > 0 && pollen != nectar && aimDistanceIn > LANE_OFFSET_IN) {
+            double offset = Math.asin(LANE_OFFSET_IN / aimDistanceIn);
+            laneRad = pollen ? -offset : offset;
+        }
+        double target = wrap(aimHiveRad + laneRad);
+        double error = wrap(target - heading);
+
+        if (driverTurn != 0.0) {
+            publishAim(AIM_DRIVER, false, target, error, 0);
+            return driverTurn;
+        }
+
+        double turn = Range.clip(AIM_KP * error - AIM_KD * rate, -AIM_MAX_TURN, AIM_MAX_TURN);
+        boolean onTarget = Math.abs(Math.toDegrees(error)) < AIM_TOLERANCE_DEG
+                && Math.abs(Math.toDegrees(rate)) < AIM_RATE_TOLERANCE_DPS;
+        publishAim(AIM_TURNING, onTarget, target, error, turn);
+        return turn;
+    }
+
+    /** Turns each new Eye measurement into an absolute hive heading; expires stale targets. */
+    private void updateAimTarget(long now, boolean hiveMode) {
+        if (!hiveMode || ssom.eye == null) {
+            aimTargetValid = false;
+            return;
+        }
+        Eye.AimMeasurement m = ssom.eye.getAimMeasurement();
+        if (m != null && m.seq != lastAimSeq) {
+            lastAimSeq = m.seq;
+            double headingAtCapture = headingAt(m.captureNs);
+            if (!Double.isNaN(headingAtCapture)) {
+                // Positive bearing = hive to the right (clockwise); Pedro heading is CCW positive
+                aimHiveRad = wrap(headingAtCapture - Math.toRadians(m.bearingDeg));
+                aimDistanceIn = m.distanceIn;
+                aimCaptureNs = m.captureNs;
+                aimTargetValid = true;
+            }
+        }
+        if (aimTargetValid && now - aimCaptureNs > AIM_TARGET_TIMEOUT_MS * 1_000_000L)
+            aimTargetValid = false;
+    }
+
+    private void publishAim(int state, boolean onTarget, double targetRad, double errorRad, double turn) {
+        aimState = state;
+        aimed = onTarget;
+        aimTargetDeg = Math.toDegrees(targetRad);
+        aimErrorDeg = Math.toDegrees(errorRad);
+        aimTurn = turn;
+    }
+
+    private void recordHeading() {
+        int i = headingCount % HEADING_HIST;
+        headingTimeNs[i] = System.nanoTime();
+        headingRad[i] = follower.pose().heading();
+        headingCount++;
+    }
+
+    /** Heading at timeNs, interpolated from the history; NaN if older than the history. */
+    private double headingAt(long timeNs) {
+        int n = Math.min(headingCount, HEADING_HIST);
+        for (int k = 0; k < n; k++) {
+            int i = (headingCount - 1 - k) % HEADING_HIST;
+            if (headingTimeNs[i] <= timeNs) {
+                if (k == 0) return headingRad[i]; // newer than the newest sample
+                int j = (headingCount - k) % HEADING_HIST; // the next newer sample
+                double frac = (double) (timeNs - headingTimeNs[i]) / (headingTimeNs[j] - headingTimeNs[i]);
+                return wrap(headingRad[i] + frac * wrap(headingRad[j] - headingRad[i]));
+            }
+        }
+        return Double.NaN;
+    }
+
+    /** Angle wrapped to [-pi, pi). */
+    private static double wrap(double a) {
+        a = (a + Math.PI) % (2 * Math.PI);
+        if (a < 0) a += 2 * Math.PI;
+        return a - Math.PI;
+    }
+
+    // ---- Logging getters (LaunchLog, launcher thread) ----
+    public int getAimState() { return aimState; }
+    public double getAimTargetDeg() { return aimTargetDeg; }
+    public double getAimErrorDeg() { return aimErrorDeg; }
+    public double getHeadingDeg() { return headingDeg; }
+    public double getTurnRateDps() { return turnRateDps; }
+    public double getAimTurn() { return aimTurn; }
 
     public void stop() {
         follower.manual(0,0,0);
@@ -119,6 +296,12 @@ public class Motion extends RobotPart {
                     telemetry.addData("TH", Math.toDegrees(targetPose.heading()));
                 }
             }
+        }
+        // Shown with the launcher group (16) since it's part of launching
+        if ((DEBUG & 16) != 0) {
+            String[] states = {"off", "turning", "driver", "no target"};
+            telemetry.addData("Aim", states[aimState] + (aimed ? " - AIMED" : ""));
+            telemetry.addData("AimErrDeg", aimErrorDeg);
         }
     }
 }
