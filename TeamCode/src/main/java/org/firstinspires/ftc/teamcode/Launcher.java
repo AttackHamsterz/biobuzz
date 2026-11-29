@@ -278,7 +278,10 @@ public class Launcher extends RobotPart{
     }
 
     public void setVelocityRPM(double velocityRPM) {
-        targetVelocityRPM = Range.clip(velocityRPM, MIN_RPM, MAX_RPM);
+        if (!isFlowerMode()) {
+            targetVelocityRPM = Range.clip(velocityRPM, MIN_RPM, MAX_RPM);
+
+        }
     }
 
     public boolean launchReady(){

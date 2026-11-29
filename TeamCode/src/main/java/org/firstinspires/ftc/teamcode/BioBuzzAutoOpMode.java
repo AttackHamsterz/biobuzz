@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode;
 import static com.pedropathing.api.Paths.line;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.commands.Commands.conditional;
+import static com.pedropathing.ivy.commands.Commands.infinite;
 import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.commands.Commands.lazy;
 import static com.pedropathing.ivy.commands.Commands.waitMs;
@@ -211,25 +212,25 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
         if (offCenterStart()) {
             startPose = poseFactory.of(offCenterStartX, offCenterStartY, offCenterStartAngle);
             blockPose = poseFactory.of(offCenterBlockX, offCenterBlockY, offCenterBlockAngle);
-            nonFlowerShootPose = poseFactory.of(offCenterStartX, offCenterStartY+1.0, offCenterStartAngle);
+            nonFlowerShootPose = poseFactory.of(offCenterStartX, offCenterStartY+24.0, offCenterStartAngle);
         } else if (farStart()) {
             startPose = poseFactory.of(farStartX, farStartY, farStartAngle);
             blockPose = poseFactory.of(farBlockX, farBlockY, farBlockAngle);
         } else {
             startPose = poseFactory.of(centerStartX, centerStartY, centerStartAngle);
             blockPose = poseFactory.of(centerBlockX, centerBlockY, centerBlockAngle);
-            nonFlowerShootPose = poseFactory.of(centerStartX, centerStartY+1.0, centerStartAngle);
+            nonFlowerShootPose = poseFactory.of(centerStartX, centerStartY+24.0, centerStartAngle);
         }
 
         // Travel poses
         if (viaOutside()){
             nonFlowerSafeTravelPose = poseFactory.of(safeNonFlowerOutsideX, safeNonFlowerOutsideY, safeNonFlowerOutsideAngle);
             flowerSafeTravelPose = poseFactory.of(safeFlowerOutsideX, safeFlowerOutsideY, safeFlowerOutsideAngle);
-            flowerShootPose = poseFactory.of(offCenterStartX-3.0, 120, -70.0);
+            flowerShootPose = poseFactory.of(safeFlowerOutsideX, safeFlowerOutsideY, -70.0);
         }else{
             nonFlowerSafeTravelPose = poseFactory.of(safeNonFlowerTunnelX, safeNonFlowerTunnelY, safeNonFlowerTunnelAngle);
             flowerSafeTravelPose = poseFactory.of(safeFlowerTunnelX, safeFlowerTunnelY, safeFlowerTunnelAngle);
-            flowerShootPose = poseFactory.of(centerStartX-3.0, 120, -90.0);
+            flowerShootPose = poseFactory.of(safeFlowerTunnelX, safeFlowerTunnelY, -45.0);
         }
 
         // Flower poses
@@ -371,16 +372,19 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
         });
         
         Command nothing = instant(() -> {});
-        Command startIntake = instant(() -> intake.setPower(1.0));
+
+        Command startPollenIntake = instant(() -> intake.setPollenPower(0.9));
+        Command startNectarIntake = instant(() -> intake.setNectarPower(1.0));
+        Command startIntake = sequential(startPollenIntake, startNectarIntake);
         Command stopIntake = instant(() -> intake.setPower(0.0));
-        Command startFlywheel = instant(() -> launcher.setRPMFromDistance(1.0,0,0));
-        Command standbyFlywheel = instant(() -> launcher.setRPMFromDistance(0.5,0,0));
+        Command startFlywheel = infinite(() -> launcher.setVelocityRPM(3400));
+        Command standbyFlywheel = instant(() -> launcher.setVelocityRPM(0));
         Command allowPollen = instant(() -> ballStopper.allowPollen());
         Command allowNectar = instant(() -> ballStopper.allowNectar());
         Command allowAll = instant(() -> ballStopper.allowAll());
         Command stopAll = instant(()-> ballStopper.stopAll());
         Command runLauncher = startFlywheel.until(() -> launcher.launchReady());
-        Command launchAll = sequential(runLauncher, allowAll, waitMs(3000), stopAll, standbyFlywheel);
+        Command launchAll = sequential(runLauncher, allowAll, startIntake, waitMs(3000), stopAll, stopIntake, standbyFlywheel);
 
         Command zeroSwerve = race(repeat(instant(() -> ((HamFollower) motion.follower).zero()), 1000),
                 waitMs(ZERO_DURATION_MS));
@@ -393,7 +397,7 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
                 waitMs(startDelayMs));
 
         Command maybeNonFlowerShoot = conditional(this::disableNonFlowerShoot,
-                nothing, sequential(mark(2), launchAll));
+                nothing, sequential(driveToNonFlowerShoot, mark(2), launchAll));
         Command maybeFlowerShoot = conditional(this::disableFlowerShoot,
                 nothing,
                 sequential(driveToFlowerShoot, mark(21), launchAll));
@@ -430,10 +434,7 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
                         zeroAuto,
                         // Normal schedule
                         sequential(
-                                standbyFlywheel,
-                                startDelay,
                                 maybeNonFlowerShoot,
-                                maybeBlock,
                                 //check hive drop
                                 maybeGarden,
                                 maybeCloseFlower,
