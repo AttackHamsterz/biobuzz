@@ -153,7 +153,7 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
         final double offCenterStartX = 38.0;
         final double offCenterStartY = 9.0;
         final double offCenterStartAngle = 90.0;
-
+    //flower auto start pos
         final double farStartX = 62.0;
         final double farStartY = 135.0;
         final double farStartAngle = 270.0;
@@ -428,6 +428,7 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
                 sequential(driveToFarFlower, mark(16), settleAt(farFlowerPose), farFlowerIntake,
                         backOffFarFlower),
                 nothing);
+
 
         // The overall schedule
         schedule(
