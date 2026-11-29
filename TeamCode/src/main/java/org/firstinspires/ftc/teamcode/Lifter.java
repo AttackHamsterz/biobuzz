@@ -6,11 +6,12 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 public class Lifter extends RobotPart{
-    private static final int CLOSE_ENOUGH = 2;
-    private static final int DOWN_TICKS = 0;
-    private static final int UP_TICKS = 133;
-    private static final double LIFT_POWER = 1.0;
-    private static final double POSITION_P = 15.0;
+    private static final int CLOSE_ENOUGH = 6;
+    private static final int DOWN_TICKS = 2;
+    private static final int UP_TICKS = 187;
+    private static final double DOWN_POWER = 0.3;
+    private static final double UP_POWER = 1.0;
+    private static final double POSITION_P = 10.0;
 
     private final DcMotorEx liftMotor;
     private int targetPosition;
@@ -27,7 +28,7 @@ public class Lifter extends RobotPart{
         liftMotor.setTargetPositionTolerance(CLOSE_ENOUGH);
         liftMotor.setPositionPIDFCoefficients(POSITION_P);
         liftMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        liftMotor.setPower(LIFT_POWER);
+        liftMotor.setPower(DOWN_POWER);
     }
 
     @Override
@@ -49,7 +50,7 @@ public class Lifter extends RobotPart{
             if (desiredPosition != targetPosition) {
                 targetPosition = desiredPosition;
                 liftMotor.setTargetPosition(targetPosition);
-                liftMotor.setPower(LIFT_POWER);
+                liftMotor.setPower(ssom.launcher.isFlowerMode() ? UP_POWER : DOWN_POWER);
             }
         }
     }

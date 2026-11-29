@@ -16,7 +16,13 @@ public class Motion extends RobotPart {
     private static final double DEAD_ZONE_SIZE = 0.05;
     private static final double EXPONENT = 3.0;
 
-    private boolean turtleMode = false;
+    private boolean turtleMode = false;                          // Engage turtle mode
+    private static final double TURTLE_POWER_SCALE = 0.6;        // Turtle mode max speed
+    private static final double INTAKE_PENALTY_SCALE = 0.4;      // Percent speed to remove when fully intaking
+    private static final double INTAKE_PENALTY_THRESHOLD = 0.7;  // When intakes are running over this percent, slow down
+
+    private boolean pollenForward = false;  // Flip the front of the robot to the pollen intake side
+    private boolean nectarForward = false;  // Flip the front of the robot to the nectar intake side
 
     // ---- Hive auto-aim (TeleOp only) ----
     // Holding a gamepad1 launch bumper in hive mode turns the robot to face the hive; BallStopper
@@ -113,16 +119,28 @@ public class Motion extends RobotPart {
             if (ssom.gamepad1.touchpadWasPressed()) {
                 turtleMode = !turtleMode;
             }
+            if(ssom.gamepad1.dpadLeftWasPressed()){
+                pollenForward = true;
+                nectarForward = false;
+            }
+            if(ssom.gamepad1.dpadRightWasPressed()){
+                pollenForward = false;
+                nectarForward = true;
+            }
+            if(ssom.gamepad1.dpadUpWasPressed()){
+                pollenForward = false;
+                nectarForward = false;
+            }
 
-            // Movement from joysticks
-            double rawForward = -ssom.gamepad1.left_stick_y;    // Up on stick is negative but we want the robot to go forward (positive y)
-            double rawLateral = -ssom.gamepad1.left_stick_x;     // Left on stick is negative, want positive to match autonomous follower
-            double rawHeading = -ssom.gamepad1.right_stick_x;   // Left on stick is negative but we want a positive CCW rotation)
+            // Movement from joysticks (accounts for mode change)
+            // Up on stick is negative but we want the robot to go forward (positive y)
+            double rawForward = pollenForward ? ssom.gamepad1.left_stick_x : nectarForward ? -ssom.gamepad1.left_stick_x : -ssom.gamepad1.left_stick_y;
+            // Left on stick is negative, want positive to match autonomous follower
+            double rawLateral = pollenForward ? -ssom.gamepad1.left_stick_y : nectarForward ? ssom.gamepad1.left_stick_y : -ssom.gamepad1.left_stick_x;
+            // Left on stick is negative but we want a positive CCW rotation)
+            double rawHeading = -ssom.gamepad1.right_stick_x;
 
             // Scale applied to driving (turtle mode of course but also slow down when intake is humming)
-            double TURTLE_POWER_SCALE = 0.6;        // Turtle mode max speed
-            double INTAKE_PENALTY_SCALE = 0.4;      // Percent speed to remove when fully intaking
-            double INTAKE_PENALTY_THRESHOLD = 0.7;  // When intakes are running over this percent, slow down
             double scale = 1.0;
             if (turtleMode){
                 scale = TURTLE_POWER_SCALE;
