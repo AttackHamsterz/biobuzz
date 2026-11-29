@@ -226,7 +226,7 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
         if (viaOutside()){
             nonFlowerSafeTravelPose = poseFactory.of(safeNonFlowerOutsideX, safeNonFlowerOutsideY, safeNonFlowerOutsideAngle);
             flowerSafeTravelPose = poseFactory.of(safeFlowerOutsideX, safeFlowerOutsideY, safeFlowerOutsideAngle);
-            flowerShootPose = poseFactory.of(safeFlowerOutsideX, safeFlowerOutsideY, -70.0);
+            flowerShootPose = poseFactory.of(safeFlowerOutsideX+6, safeFlowerOutsideY-6, -45.0);
         }else{
             nonFlowerSafeTravelPose = poseFactory.of(safeNonFlowerTunnelX, safeNonFlowerTunnelY, safeNonFlowerTunnelAngle);
             flowerSafeTravelPose = poseFactory.of(safeFlowerTunnelX, safeFlowerTunnelY, safeFlowerTunnelAngle);
@@ -376,7 +376,9 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
         Command startPollenIntake = instant(() -> intake.setPollenPower(0.9));
         Command startNectarIntake = instant(() -> intake.setNectarPower(1.0));
         Command startIntake = sequential(startPollenIntake, startNectarIntake);
-        Command stopIntake = instant(() -> intake.setPower(0.0));
+        Command stopPollenIntake = instant(() -> intake.setPollenPower(0.0));
+        Command stopNectarIntake = instant(() -> intake.setNectarPower(0.0));
+        Command stopIntake = sequential(stopNectarIntake,stopPollenIntake);
         Command startFlywheel = infinite(() -> launcher.setVelocityRPM(3400));
         Command standbyFlywheel = instant(() -> launcher.setVelocityRPM(0));
         Command allowPollen = instant(() -> ballStopper.allowPollen());
@@ -384,7 +386,7 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
         Command allowAll = instant(() -> ballStopper.allowAll());
         Command stopAll = instant(()-> ballStopper.stopAll());
         Command runLauncher = startFlywheel.until(() -> launcher.launchReady());
-        Command launchAll = sequential(runLauncher, allowAll, startIntake, waitMs(3000), stopAll, stopIntake, standbyFlywheel);
+        Command launchAll = sequential(runLauncher, allowAll, startIntake, waitMs(3000), stopAll, stopNectarIntake, waitMs(1000), stopPollenIntake, standbyFlywheel);
 
         Command zeroSwerve = race(repeat(instant(() -> ((HamFollower) motion.follower).zero()), 1000),
                 waitMs(ZERO_DURATION_MS));
@@ -439,7 +441,6 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
                                 maybeGarden,
                                 maybeCloseFlower,
                                 travelNonFlowerToFlower,
-                                maybeFlowerShoot,
                                 maybeFarFlower,
                                 maybeFlowerShoot,
                                 driveToPark,
