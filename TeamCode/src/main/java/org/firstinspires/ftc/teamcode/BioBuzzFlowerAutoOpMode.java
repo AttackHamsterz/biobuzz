@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode;
 import static com.pedropathing.api.Paths.line;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.commands.Commands.conditional;
+import static com.pedropathing.ivy.commands.Commands.infinite;
 import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.commands.Commands.lazy;
 import static com.pedropathing.ivy.commands.Commands.waitMs;
@@ -104,10 +105,11 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
         Command allowAll = instant(() -> ballStopper.allowAll());
         Command stopAll = instant(()-> ballStopper.stopAll());
 
-        Command startFlywheel = instant(() -> launcher.setRPMFromDistance(1.0,0,0));
-        Command standbyFlywheel = instant(() -> launcher.setRPMFromDistance(0.5,0,0));
+        Command instantFlywheel = instant(() -> launcher.setVelocityRPM(SHOT_RPM));
+        Command startFlywheel = infinite(() -> launcher.setVelocityRPM(SHOT_RPM));
+        Command standbyFlywheel = instant(() -> launcher.setVelocityRPM(0));
         Command runLauncher = startFlywheel.until(() -> launcher.launchReady());
-        Command launchAll = sequential(runLauncher, allowAll, waitMs(3000), stopAll, standbyFlywheel);
+        Command launchAll = sequential(runLauncher, allowAll, startPollenIntake, waitMs(2000), stopAll, stopAllIntakes, standbyFlywheel);
 
         Command zeroSwerve = race(repeat(instant(() -> ((HamFollower) motion.follower).zero()), 1000),
                 waitMs(ZERO_DURATION_MS));
@@ -119,7 +121,7 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
 
         Command maybeFlowerShoot = conditional(this::disableFlowerShoot,
                 nothing,
-                sequential(driveToFlowerShoot, mark(21), launchAll));
+                sequential(instantFlywheel, driveToFlowerShoot, mark(21), launchAll));
 
         // The extra-push drives set no step of their own, so they log under the intake step
         Command farFlowerIntake = sequential(mark(17), startAllIntakes, race(waitMs(3000), driveToFarExtraFlower), stopNectarIntake,

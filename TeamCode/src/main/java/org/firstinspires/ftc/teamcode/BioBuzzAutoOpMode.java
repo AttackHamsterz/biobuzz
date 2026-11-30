@@ -368,10 +368,11 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
         Command allowAll = instant(() -> ballStopper.allowAll());
         Command stopAll = instant(()-> ballStopper.stopAll());
 
+        Command instantFlywheel = instant(() -> launcher.setVelocityRPM(SHOT_RPM));
         Command startFlywheel = infinite(() -> launcher.setVelocityRPM(SHOT_RPM));
         Command standbyFlywheel = instant(() -> launcher.setVelocityRPM(0));
         Command runLauncher = startFlywheel.until(() -> launcher.launchReady());
-        Command launchAll = sequential(runLauncher, allowAll, startPollenIntake, waitMs(3000), stopAll, stopAllIntakes, standbyFlywheel);
+        Command launchAll = sequential(runLauncher, allowAll, startPollenIntake, waitMs(2000), stopAll, stopAllIntakes, standbyFlywheel);
 
         Command zeroSwerve = race(repeat(instant(() -> ((HamFollower) motion.follower).zero()), 1000),
                 waitMs(ZERO_DURATION_MS));
@@ -381,19 +382,19 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
                 zeroSwerve);
 
         Command maybeNonFlowerShoot = conditional(this::disableNonFlowerShoot,
-                nothing, sequential(startFlywheel, driveToNonFlowerShoot, launchAll));
+                nothing, sequential(instantFlywheel, driveToNonFlowerShoot, launchAll));
         Command maybeFlowerShoot = conditional(this::disableFlowerShoot,
                 nothing,
-                sequential(startFlywheel, driveToFlowerShoot, launchAll));
+                sequential(instantFlywheel, driveToFlowerShoot, launchAll));
 
         // The extra-push drives set no step of their own, so they log under the intake step
-        Command closeFlowerIntake = sequential(mark(14), startAllIntakes, race(waitMs(3000), driveToCloseExtraFlower), stopNectarIntake,
+        Command closeFlowerIntake = sequential(mark(14), startAllIntakes, race(waitMs(2000), driveToCloseExtraFlower), stopNectarIntake,
                 instant(() -> schedule(
                     sequential(
                         waitMs(1000),
                         stopPollenIntake
                 ))));
-        Command farFlowerIntake = sequential(mark(17), startAllIntakes, race(waitMs(3000), driveToFarExtraFlower), stopNectarIntake,
+        Command farFlowerIntake = sequential(mark(17), startAllIntakes, race(waitMs(2000), driveToFarExtraFlower), stopNectarIntake,
                 instant(() -> schedule(
                     sequential(
                         waitMs(1000),
