@@ -47,7 +47,9 @@ public class Motion extends RobotPart {
     // Launch lanes are 2.5 in either side of center, both shooting straight forward. Holding only
     // the pollen (left) or nectar (right) bumper aims that lane at the hive: asin(offset / distance).
     // Both bumpers aim the center. Set to 0 to aim the robot center for every shot.
-    private static final double LANE_OFFSET_IN = 2.5;
+    // 0 since 2026-11-29: the lane correction looked too big; each lane lands 2.5 in off center,
+    // well inside the cell's +-8 in.
+    private static final double LANE_OFFSET_IN = 0.0;
 
     // Aim state, published for BallStopper and LaunchLog (other threads)
     public static final int AIM_OFF = 0;       // no launch bumper held, or flower mode

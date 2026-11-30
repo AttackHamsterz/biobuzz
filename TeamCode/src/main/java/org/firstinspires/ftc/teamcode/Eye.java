@@ -193,15 +193,15 @@ public class Eye extends RobotPart {
 
             boolean foundHiveState = false;
             boolean foundAimPoint = false;
-            int aimId = -1;       // first center tag found
-            int aimTags = 1;      // 2 when its partner was averaged in
+            int aimId = -1;       // first ID of the cluster aimed at (30/34/38/42)
+            int aimTags = 0;      // how many of its tags were averaged into the aim point
             int centerSeen = 0;   // logging only
             hiveResult = null;
             aimResult = null;
 
             if (resultInUse != null) {
-                // We are looking for two things, which hive is up and aim point
-                // Once we have that we stop looking
+                // We are looking for two things: which hive is up (first hive tag found),
+                // and the aim point (our cell's cluster center, from all its visible tags)
 
                 List<LLResultTypes.FiducialResult> fiducials = resultInUse.getFiducialResults();
                 if (fiducials != null) {
@@ -231,20 +231,7 @@ public class Eye extends RobotPart {
                                     foundHiveState = true;
                                 }
                             }
-                            if (!foundAimPoint) {
-                                // centerBlueFiducials = Arrays.asList(39, 40, 43, 44);
-                                if (id == 39 || id == 40 || id == 43 || id == 44) {
-                                    aimResult = fiducial.getTargetPoseRobotSpace().getPosition();
-                                    degreeToTurn = -Math.toDegrees(Math.atan2(aimResult.y, aimResult.x)) + 90.0;
-                                    if (degreeToTurn > 180.0)
-                                        degreeToTurn -= 360.0;
-                                    else if (degreeToTurn < -180.0)
-                                        degreeToTurn += 360.0;
-                                    foundAimPoint = true;
-                                    aimId = id;
-                                }
-                            }
-                            if (foundHiveState && foundAimPoint)
+                            if (foundHiveState)
                                 break;
                         }
                     } else {
@@ -272,46 +259,21 @@ public class Eye extends RobotPart {
                                     foundHiveState = true;
                                 }
                             }
-                            if (!foundAimPoint) {
-                                // centerRedFiducials = Arrays.asList(35, 36, 32, 31);
-                                if (id == 31 || id == 32 || id == 35 || id == 36) {
-                                    aimResult = fiducial.getTargetPoseRobotSpace().getPosition();
-                                    degreeToTurn = -Math.toDegrees(Math.atan2(aimResult.y, aimResult.x)) + 90.0;
-                                    if (degreeToTurn > 180.0)
-                                        degreeToTurn -= 360.0;
-                                    else if (degreeToTurn < -180.0)
-                                        degreeToTurn += 360.0;
-                                    foundAimPoint = true;
-                                    aimId = id;
-                                }
-                            }
-                            if (foundHiveState && foundAimPoint)
+                            if (foundHiveState)
                                 break;
                         }
                     }
 
-                    // Aim at the midpoint of the cell's two center tags when both are visible.
-                    // Limelight lists tags largest first and the center tags are almost the same
-                    // size, so "first center tag" switched between them frame to frame (~12 cm).
-                    if (foundAimPoint) {
-                        int partner = centerPartner(aimId);
-                        for (LLResultTypes.FiducialResult fiducial : fiducials) {
-                            if (fiducial.getFiducialId() == partner) {
-                                Position p = fiducial.getTargetPoseRobotSpace().getPosition();
-                                aimResult = new Position(p.unit,
-                                        (aimResult.x + p.x) / 2.0,
-                                        (aimResult.y + p.y) / 2.0,
-                                        (aimResult.z + p.z) / 2.0,
-                                        p.acquisitionTime);
-                                aimTags = 2;
-                                break;
-                            }
-                        }
-                        degreeToTurn = -Math.toDegrees(Math.atan2(aimResult.y, aimResult.x)) + 90.0;
-                        if (degreeToTurn > 180.0)
-                            degreeToTurn -= 360.0;
-                        else if (degreeToTurn < -180.0)
-                            degreeToTurn += 360.0;
+                    // Aim at the center of our cell's tag cluster. Every visible tag of that
+                    // cluster gives its own estimate (see clusterCenter), averaged, so a single
+                    // tag is enough. Bearing: positive = hive to the RIGHT (robot space x right,
+                    // y forward; same as the old 90 - atan2(y, x), without the wrapping).
+                    aimResult = clusterCenter(fiducials);
+                    if (aimResult != null) {
+                        foundAimPoint = true;
+                        aimId = clusterBaseUsed;
+                        aimTags = clusterTagsUsed;
+                        degreeToTurn = Math.toDegrees(Math.atan2(aimResult.x, aimResult.y));
                     }
                     // Logging only: how many of our center tags are in view
                     for (LLResultTypes.FiducialResult fiducial : fiducials) {
@@ -385,19 +347,66 @@ public class Eye extends RobotPart {
         }
     }
 
-    // The two center tags of each cell's 4-tag cluster (blue 38-41 / 42-45, red 30-33 / 34-37)
-    private static int centerPartner(int id) {
-        switch (id) {
-            case 39: return 40;
-            case 40: return 39;
-            case 43: return 44;
-            case 44: return 43;
-            case 31: return 32;
-            case 32: return 31;
-            case 35: return 36;
-            case 36: return 35;
-            default: return -1;
+    // Each cell carries one 4-tag cluster sticker (manual fig 9-15/9-17): red 30-33 far side,
+    // 34-37 audience side; blue 38-41 audience side, 42-45 far side. As you face a cluster its IDs
+    // run left to right, with tag centerlines at these offsets from the cluster center (inches).
+    // The cluster is centered on the cell, so the cluster center is the aim point.
+    private static final double[] TAG_OFFSET_IN = {-6.5, -2.75, 2.75, 6.5};
+
+    // Which cluster and how many tags the last clusterCenter() used (logging)
+    private int clusterBaseUsed = -1;
+    private int clusterTagsUsed = 0;
+
+    /** First ID of our alliance's cluster that holds this tag (30/34 red, 38/42 blue), or -1. */
+    private int clusterBase(int id) {
+        int lo = ssom.color == StandardSetupOpMode.COLOR.BLUE ? 38 : 30;
+        if (id < lo || id > lo + 7) return -1;
+        return id < lo + 4 ? lo : lo + 4;
+    }
+
+    /**
+     * Center of our cell's tag cluster in robot space, or null if none of our tags are in view.
+     * Each visible tag of the cluster is shifted by its known offset across the line of sight
+     * (to the right is (y, -x) / distance), then the estimates are averaged. The shift is exact
+     * head-on; 15 deg off the face it errs 0.1-0.2 in. Head-on only one of our two cells faces the
+     * robot; if tags from both are visible, the one with the closest tag wins.
+     */
+    private Position clusterCenter(List<LLResultTypes.FiducialResult> fiducials) {
+        int base = -1;
+        double closest = Double.MAX_VALUE;
+        for (LLResultTypes.FiducialResult fiducial : fiducials) {
+            int b = clusterBase(fiducial.getFiducialId());
+            if (b < 0) continue;
+            Position p = fiducial.getTargetPoseRobotSpace().getPosition();
+            double d = Math.hypot(p.x, p.y);
+            if (d < closest) {
+                closest = d;
+                base = b;
+            }
         }
+        if (base < 0) return null;
+
+        double sx = 0, sy = 0, sz = 0;
+        int n = 0;
+        Position last = null;
+        for (LLResultTypes.FiducialResult fiducial : fiducials) {
+            int id = fiducial.getFiducialId();
+            if (clusterBase(id) != base) continue;
+            Position p = fiducial.getTargetPoseRobotSpace().getPosition();
+            double d = Math.hypot(p.x, p.y);
+            if (d <= 0) continue;
+            // Distance from this tag to the cluster center, toward the right, in p's units
+            double shift = -TAG_OFFSET_IN[id - base] / p.unit.toInches(1.0);
+            sx += p.x + shift * p.y / d;
+            sy += p.y - shift * p.x / d;
+            sz += p.z;
+            n++;
+            last = p;
+        }
+        if (n == 0) return null;
+        clusterBaseUsed = base;
+        clusterTagsUsed = n;
+        return new Position(last.unit, sx / n, sy / n, sz / n, last.acquisitionTime);
     }
 
     private boolean isCenterTag(int id) {

@@ -58,8 +58,8 @@ import java.util.Locale;
  *   (removed) g2Stick          turret override active
  *   camFresh         1 if Eye got a fresh measurement (new frame, changed aim point)
  *   (removed) camCapDeg        camera angle Eye looked up for that frame's capture time (last fresh one)
- *   aimId            first center tag Eye aimed from (-1 = none)
- *   aimTags          2 if its partner center tag was averaged in (aim = midpoint), else 1
+ *   aimId            first ID of the tag cluster Eye aimed at (30/34/38/42, -1 = none)
+ *   aimTags          how many of that cluster's tags were averaged into the aim point (1-4)
  *   centerSeen       how many of our center tags were in view
  *   aimState         Motion auto-aim: 0 off, 1 turning, 2 driver override, 3 no target
  *   aimed            1 if Motion reports aimed (within tolerance, nearly still)
@@ -68,6 +68,8 @@ import java.util.Locale;
  *   aimErrDeg        aimTgtDeg - headingDeg, wrapped
  *   turnRateDps      Pinpoint turn rate
  *   aimTurn          turn power auto-aim sent (0 unless turning)
+ *   graceFired       1 if this hold's shot was released by the aim override (flywheel ready
+ *                    AIM_GRACE_MS without aim), not by aim
  */
 public class LaunchLog {
     public static final String DIR = "/sdcard/FIRST/launchlogs";
@@ -88,7 +90,8 @@ public class LaunchLog {
             + "mode,g1LB,g1RB,g1LT,g1RT,g2LT,g2RT,"
             // + "camFresh,camCapDeg,aimId,aimTags,centerSeen";
             + "camFresh,aimId,aimTags,centerSeen,"
-            + "aimState,aimed,headingDeg,aimTgtDeg,aimErrDeg,turnRateDps,aimTurn";
+            + "aimState,aimed,headingDeg,aimTgtDeg,aimErrDeg,turnRateDps,aimTurn,"
+            + "graceFired";
 
     private final StandardSetupOpMode ssom;
     private BufferedWriter out;
@@ -217,6 +220,12 @@ public class LaunchLog {
         } else {
             sb.append(",,,,,,,");
         }
+
+        // Aim override (BallStopper)
+        if (ssom.ballStopper != null)
+            b(ssom.ballStopper.isGraceFired());
+        else
+            sb.append(',');
 
         try {
             out.write(sb.toString());

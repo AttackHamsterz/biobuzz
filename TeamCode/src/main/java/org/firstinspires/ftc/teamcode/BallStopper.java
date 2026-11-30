@@ -18,6 +18,11 @@ public class BallStopper extends RobotPart {
     private static final double POLLEN_OPEN = 0.8;
     private static final double POLLEN_NECTAR_OPEN = 1.00;
     private static final int CLEAR_MS = 500;
+    // Driver override: a hive shot that is waiting on auto-aim fires anyway once the flywheel has
+    // been ready this long with the bumper still held (aim stuck, or driver steering by hand).
+    private static final int AIM_GRACE_MS = 1000;
+    private long readySinceMs = -1;              // when the flywheel first read ready this hold, -1 = not yet
+    private volatile boolean graceFired = false; // this hold's shot was released by the override (LaunchLog)
 
     public BallStopper(StandardSetupOpMode ssom) {
         this.ssom = ssom;
@@ -55,13 +60,25 @@ public class BallStopper extends RobotPart {
             // to the hive), unless no hive tags are being read: then they fire on the flywheel
             // alone and the driver aims. Flower mode doesn't aim. Once latched, the gate stays
             // open while the bumper is held; Motion keeps holding the heading in the meantime.
+            // Override: if aim hasn't allowed it AIM_GRACE_MS after the flywheel got ready, fire.
             boolean launchHeld = ssom.gamepad1.right_bumper || ssom.gamepad1.left_bumper
                     || ssom.gamepad2.right_bumper || ssom.gamepad2.left_bumper;
-            boolean aimOk = ssom.launcher.isFlowerMode() || ssom.motion == null || ssom.motion.aimAllowsLaunch();
+            boolean flyReady = ssom.launcher.launchReady();
+            long nowMs = System.currentTimeMillis();
             if (!launchHeld)
+                readySinceMs = -1;
+            else if (flyReady && readySinceMs < 0)
+                readySinceMs = nowMs;
+            boolean aimOk = ssom.launcher.isFlowerMode() || ssom.motion == null || ssom.motion.aimAllowsLaunch();
+            boolean grace = readySinceMs >= 0 && nowMs - readySinceMs >= AIM_GRACE_MS;
+            if (!launchHeld) {
                 launching = false;
-            else if (ssom.launcher.launchReady() && aimOk)
+                graceFired = false;
+            }
+            else if (!launching && flyReady && (aimOk || grace)) {
                 launching = true;
+                graceFired = !aimOk;
+            }
 
             // Has it been long enough to check again
             long now = System.currentTimeMillis();
@@ -110,6 +127,11 @@ public class BallStopper extends RobotPart {
     /** True once the flywheel was ready and a launch bumper is still held (see loop). */
     public boolean isLaunching(){
         return launching;
+    }
+
+    /** True while this hold's shot was released by the aim override rather than by aim (LaunchLog). */
+    public boolean isGraceFired(){
+        return graceFired;
     }
 
     public boolean pollenOpen(){
