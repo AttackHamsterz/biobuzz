@@ -7,6 +7,7 @@ import static com.pedropathing.ivy.commands.Commands.infinite;
 import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.commands.Commands.lazy;
 import static com.pedropathing.ivy.commands.Commands.waitMs;
+import static com.pedropathing.ivy.groups.Groups.parallel;
 import static com.pedropathing.ivy.groups.Groups.race;
 import static com.pedropathing.ivy.groups.Groups.repeat;
 import static com.pedropathing.ivy.groups.Groups.sequential;
@@ -71,6 +72,11 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
             Pose nextPose = flowerShootPose;
             return follow(motion.follower, line(currentPose, nextPose).linear(currentPose, nextPose, turnEndFraction));
         });
+        Command driveToFlowerShootClose = lazy(() -> {
+            Pose currentPose = motion.follower.pose();
+            Pose nextPose = flowerShootPoseCloser;
+            return follow(motion.follower, line(currentPose, nextPose).linear(currentPose, nextPose, turnEndFraction));
+        });
         Command driveToFarFlower = lazy(() -> {
             step = 6;
             Pose currentPose = motion.follower.pose();
@@ -124,13 +130,13 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
 
         Command maybeFlowerShoot = conditional(this::disableFlowerShoot,
                 nothing,
-                sequential(instantFlywheel, driveToFlowerShoot, mark(21), launchAll));
+                sequential(instantFlywheel, driveToFlowerShoot, mark(21), parallel(driveToFlowerShootClose, launchAll)));
 
         // The extra-push drives set no step of their own, so they log under the intake step
         Command farFlowerIntake = sequential(mark(17), startAllIntakes, race(waitMs(3000), driveToFarExtraFlower), stopNectarIntake,
                 instant(() -> schedule(
                         sequential(
-                                waitMs(1000),
+                                waitMs(500),
                                 stopPollenIntake
                         ))));
         Command maybeFarFlower = conditional(this::visitFarFlower,
