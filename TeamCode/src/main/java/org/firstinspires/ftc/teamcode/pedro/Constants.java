@@ -89,8 +89,10 @@ public class Constants {
                 //        Controller.pid(TURN_P, TURN_I, TURN_D)
                 //                .plus(Controller.proportionalFeedforward(FL_TURN_F)));
                 // First is close, second is far away
-                Controller.piecewise(Controller.pid(TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(FL_TURN_F))).put(
-                        0.25, Controller.pid(2.0*TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(2.0*FL_TURN_F))));
+                //Controller.piecewise(Controller.pid(TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(FL_TURN_F))).put(
+                //                0.25, Controller.pid(2.0*TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(2.0*FL_TURN_F))));
+                Controller.piecewise(Controller.pid(1.5*TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(1.5*FL_TURN_F))).put(
+                        0.25, Controller.pid(TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(FL_TURN_F))));
             }
     );
 
@@ -106,8 +108,10 @@ public class Constants {
                 c.turnController.set(
                 //        Controller.pid(TURN_P, TURN_I, TURN_D)
                 //                .plus(Controller.proportionalFeedforward(FR_TURN_F)));
-                Controller.piecewise(Controller.pid(TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(FR_TURN_F))).put(
-                        0.25, Controller.pid(1.5*TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(1.5*FR_TURN_F))));
+                //Controller.piecewise(Controller.pid(TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(FR_TURN_F))).put(
+                //                0.25, Controller.pid(1.5*TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(1.5*FR_TURN_F))));
+                Controller.piecewise(Controller.pid(1.5*TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(1.5*FR_TURN_F))).put(
+                        0.25, Controller.pid(TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(FR_TURN_F))));
             }
     );
 
@@ -123,8 +127,10 @@ public class Constants {
                 c.turnController.set(
                 //        Controller.pid(TURN_P, TURN_I, TURN_D)
                 //                .plus(Controller.proportionalFeedforward(BL_TURN_F)));
-                Controller.piecewise(Controller.pid(TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(BL_TURN_F))).put(
-                        0.25, Controller.pid(1.5*TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(1.5*BL_TURN_F))));
+                        //Controller.piecewise(Controller.pid(TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(BL_TURN_F))).put(
+                        //        0.25, Controller.pid(1.5*TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(1.5*BL_TURN_F))));
+                        Controller.piecewise(Controller.pid(1.5*TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(1.5*BL_TURN_F))).put(
+                                0.25, Controller.pid(TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(BL_TURN_F))));
             }
     );
 
@@ -140,8 +146,10 @@ public class Constants {
                 c.turnController.set(
                 //        Controller.pid(TURN_P, TURN_I, TURN_D)
                 //                .plus(Controller.proportionalFeedforward(BR_TURN_F)));
-                Controller.piecewise(Controller.pid(TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(BR_TURN_F))).put(
-                        0.25, Controller.pid(1.5*TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(1.5*BR_TURN_F))));
+                //        Controller.piecewise(Controller.pid(TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(BR_TURN_F))).put(
+                //                0.25, Controller.pid(1.5*TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(1.5*BR_TURN_F))));
+                Controller.piecewise(Controller.pid(1.5*TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(1.5*BR_TURN_F))).put(
+                        0.25, Controller.pid(TURN_P, TURN_I, TURN_D).plus(Controller.proportionalFeedforward(BR_TURN_F))));
             }
     );
 

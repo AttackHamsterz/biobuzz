@@ -171,7 +171,7 @@ public class LaunchLog {
         b(l.launchReady());
 
         // Gate and intake
-        d(ssom.ballStopper != null ? ssom.ballStopper.ballServo.getPosition() : Double.NaN);
+        d(ssom.ballStopper != null ? ssom.ballStopper.pollenServo.getPosition() : Double.NaN);
         if (in != null) {
             d(in.getPollenPower());
             d(in.getNectarPower());

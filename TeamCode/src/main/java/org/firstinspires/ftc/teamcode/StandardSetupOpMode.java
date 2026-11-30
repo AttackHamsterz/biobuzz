@@ -110,6 +110,9 @@ public class StandardSetupOpMode extends OpMode {
 
     @Override
     public void stop(){
+        // Flatten the stoppers
+        ballStopper.allowAll();
+
         // Stop accepting new tasks
         threadPool.shutdown();
         try {

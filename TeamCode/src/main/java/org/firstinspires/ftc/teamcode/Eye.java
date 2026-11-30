@@ -32,7 +32,7 @@ public class Eye extends RobotPart {
     // private static final double CAM_SERVO_LAG_MS = 25.0;
     // private static final double CAM_LIMIT_DEG = 175.0; // servo travel each way (see calcPowerFromAngle)
 
-    private final Servo camServo;
+    //private final Servo camServo;
     private final Limelight3A limelight;
     private final Mode mode;
 
@@ -127,8 +127,8 @@ public class Eye extends RobotPart {
         this.mode = Mode.FIND_HIVE;
 
         // Setup camera servo
-        camServo = ssom.hardwareMap.get(Servo.class, "camServo");
-        camServo.setDirection(Servo.Direction.FORWARD);
+        //camServo = ssom.hardwareMap.get(Servo.class, "camServo");
+        //camServo.setDirection(Servo.Direction.FORWARD);
 
         // Setup limelight
         limelight = ssom.hardwareMap.get(Limelight3A.class, "limelight");
@@ -150,7 +150,7 @@ public class Eye extends RobotPart {
     @Override
     public void init() {
         // Park the camera straight ahead (it no longer moves). This is the only camServo command.
-        camServo.setPosition(CAM_CENTER_POSITION);
+        //camServo.setPosition(CAM_CENTER_POSITION);
         // CAMERA AIM:
         // currentCamAngleDeg = 0;
         // targetCamAngleDeg = 0;
