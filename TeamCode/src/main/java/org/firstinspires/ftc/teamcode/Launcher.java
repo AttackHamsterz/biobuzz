@@ -296,7 +296,7 @@ public class Launcher extends RobotPart{
 
     @Override
     public void start(){
-        log = new LaunchLog(ssom, "launch_" + ssom.getClass().getSimpleName());
+        if (Logging.ON) log = new LaunchLog(ssom, "launch_" + ssom.getClass().getSimpleName());
     }
 
     @Override

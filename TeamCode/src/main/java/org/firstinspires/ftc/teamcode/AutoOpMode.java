@@ -39,7 +39,7 @@ public abstract class AutoOpMode extends StandardSetupOpMode {
     public void start() {
         // Don't call super.start(): Motion.start() resets the pose to (0,0,0)
         // and would wipe out the start pose set during init()
-        log = new RunLog(motion.follower, "auto_" + getClass().getSimpleName());
+        if (Logging.ON) log = new RunLog(motion.follower, "auto_" + getClass().getSimpleName());
         buildSchedule();
 
         // Start parts
@@ -58,14 +58,14 @@ public abstract class AutoOpMode extends StandardSetupOpMode {
         // Clear the bulk cache so the swerve pod encoders read fresh values
         super.loop();
         motion.follower.update();
-        log.row(step);
+        if (log != null) log.row(step);
         Scheduler.execute();
 
         motion.getTelemetry(telemetry);
         telemetry.addData("Step", step);
         telemetry.addData("Following", motion.follower.following());
         telemetry.addData("Path Completion", motion.follower.completion());
-        telemetry.addData("Logging to", log.path);
+        telemetry.addData("Logging to", log != null ? log.path : "off (Logging.ON)");
         telemetry.update();
     }
 
