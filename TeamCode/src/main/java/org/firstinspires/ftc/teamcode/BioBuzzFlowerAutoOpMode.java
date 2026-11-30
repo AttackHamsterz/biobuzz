@@ -13,6 +13,7 @@ import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
 import com.pedropathing.ivy.Command;
+import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
@@ -30,6 +31,9 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
     // Blue is on the right side when facing from the audience and contains (144, 144)
     @Override
     public void init() {
+        // Parent init
+        super.init();
+
         // Configurable poses
         if (offCenterStart()) {
             startPose = poseFactory.of(flowerOffCenterStartX, flowerOffCenterStartY, flowerOffCenterStartAngle);
@@ -56,7 +60,6 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
         }
 
         // Initialize
-        super.init();
         motion.follower.setPose(startPose);
     }
 
