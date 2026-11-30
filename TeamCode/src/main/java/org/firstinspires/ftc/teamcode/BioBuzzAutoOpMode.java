@@ -277,6 +277,7 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
     //   19 = drive to travel pose 2 (flower side)
     //   20 = drive to flower shoot spot   21 = flower shot (launch); both visits use 20/21
     //   23 = drive to first shoot spot (unused for now)
+    //   24 = settle at flower shoot spot (flower auto only)
     //    7 = drive to park                22 = settle + pause at park
     //   99 = zeroing after park            9 = zeroing forced by the timer
     // Retired: 8 (old zeroing number, now 99), 11 (old safe tunnel waypoint).

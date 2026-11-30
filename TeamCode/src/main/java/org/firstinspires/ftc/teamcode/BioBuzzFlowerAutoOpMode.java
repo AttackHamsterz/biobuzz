@@ -24,6 +24,11 @@ import org.firstinspires.ftc.teamcode.pedro.HamFollower;
 @Autonomous(name = "Auto: All", group = "A")
 @Disabled
 public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
+    // Pollen motor power while launching (the intake itself still runs at 0.9). 11-29 logs:
+    // 0.9 = balls 0.2 s apart, RPM stacked down ~550; 0.5 = 0.55-0.7 s apart, only 3 balls in
+    // the 2 s window. The flywheel recovers in ~0.35 s, so 0.7 aims for ~0.4 s spacing.
+    protected static final double LAUNCH_FEED_POWER = 0.7;
+
     public BioBuzzFlowerAutoOpMode(long config) {
         super(config);
     }
@@ -118,7 +123,10 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
         Command startFlywheel = infinite(() -> launcher.setVelocityRPM(SHOT_RPM));
         Command standbyFlywheel = instant(() -> launcher.setVelocityRPM(0));
         Command runLauncher = startFlywheel.until(() -> launcher.launchReady());
-        Command launchAll = sequential(runLauncher, allowAll, startPollenIntake, waitMs(2000), stopAll, stopAllIntakes, standbyFlywheel);
+        // Feed slower than the intake so the flywheel recovers between balls. At 0.9 the balls
+        // left 0.2 s apart and the RPM stepped down about 550 by the 4th ball (11-29 logs).
+        Command startPollenFeed = instant(() -> intake.setPollenPower(LAUNCH_FEED_POWER));
+        Command launchAll = sequential(runLauncher, allowAll, startPollenFeed, waitMs(2000), stopAll, stopAllIntakes, standbyFlywheel);
 
         Command zeroSwerve = race(repeat(instant(() -> ((HamFollower) motion.follower).zero()), 1000),
                 waitMs(ZERO_DURATION_MS));
@@ -130,7 +138,10 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
 
         Command maybeFlowerShoot = conditional(this::disableFlowerShoot,
                 nothing,
-                sequential(instantFlywheel, driveToFlowerShoot, mark(21), parallel(driveToFlowerShootClose, launchAll)));
+                // Settle before launching: coming back from the far flower is a ~180 deg turn,
+                // and on 11-29 the balls left 16-34 deg short of the shoot heading
+                sequential(instantFlywheel, driveToFlowerShoot, mark(24), settleAt(flowerShootPose),
+                        mark(21), parallel(driveToFlowerShootClose, launchAll)));
 
         // The extra-push drives set no step of their own, so they log under the intake step
         Command farFlowerIntake = sequential(mark(17), startAllIntakes, race(waitMs(3000), driveToFarExtraFlower), stopNectarIntake,
