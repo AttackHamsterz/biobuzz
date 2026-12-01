@@ -4,6 +4,7 @@ import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.util.RobotLog;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -50,6 +51,9 @@ public class StandardSetupOpMode extends OpMode {
 
     protected ScheduledExecutorService threadPool;
 
+    // Last exception thrown by a part loop, shown on the Driver Station by loop()
+    private volatile String partError = null;
+
     protected List<LynxModule> allHubs;
 
     @Override
@@ -94,9 +98,39 @@ public class StandardSetupOpMode extends OpMode {
             entry.getKey().start();
         }
 
-        // Launch the robot part loops
+        schedulePartLoops();
+    }
+
+    /**
+     * Launch the robot part loops on the thread pool.
+     * A periodic task that throws is cancelled for good, so each loop is wrapped to keep going.
+     */
+    protected void schedulePartLoops() {
         for (Map.Entry<RobotPart, Integer> entry : partsList) {
-            threadPool.scheduleWithFixedDelay(entry.getKey()::loop, 0, entry.getValue(), TimeUnit.MILLISECONDS);
+            RobotPart part = entry.getKey();
+            threadPool.scheduleWithFixedDelay(() -> runPartLoop(part), 0, entry.getValue(), TimeUnit.MILLISECONDS);
+        }
+    }
+
+    private void runPartLoop(RobotPart part) {
+        try {
+            part.loop();
+        } catch (Throwable t) {
+            String message = part.getClass().getSimpleName() + ": " + t;
+            // Log once per new error rather than every 20 ms
+            if (!message.equals(partError)) {
+                RobotLog.ee("Hamsterz", t, "%s loop threw", part.getClass().getSimpleName());
+            }
+            partError = message;
+
+            // In teleop Motion drives from this loop, so the motors would keep its last power
+            if (part == motion && !ignoreGamepad) {
+                try {
+                    motion.stop();
+                } catch (Throwable ignored) {
+                    // Nothing more we can do from here
+                }
+            }
         }
     }
 
@@ -105,6 +139,11 @@ public class StandardSetupOpMode extends OpMode {
         // Clear cache on each loop, speeds up ic2/analog/digital device queries
         for (LynxModule hub : allHubs) {
             hub.clearBulkCache();
+        }
+
+        String error = partError;
+        if (error != null) {
+            telemetry.addData("PART ERROR", error);
         }
     }
 

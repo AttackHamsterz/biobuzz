@@ -40,10 +40,12 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
             startPose = poseFactory.of(flowerOffCenterStartX, flowerOffCenterStartY, flowerOffCenterStartAngle);
             blockPose = poseFactory.of(flowerOffCenterBlockX, flowerOffCenterBlockY, flowerOffCenterBlockAngle);
             flowerShootPose = poseFactory.of(flowerOffCenterStartX, flowerOffCenterStartY-SHOT_DIST_IN, -45);
+            flowerShootPoseCloser = poseFactory.of(flowerOffCenterStartX, flowerOffCenterStartY-SHOT_DIST_IN-SHOT_EXTRA_IN, -45);
         } else {
             startPose = poseFactory.of(flowerCenterStartX, flowerCenterStartY, flowerCenterStartAngle);
             blockPose = poseFactory.of(flowerCenterBlockX, flowerCenterBlockY, flowerCenterBlockAngle);
             flowerShootPose = poseFactory.of(flowerCenterStartX, flowerCenterStartY-SHOT_DIST_IN, flowerCenterStartAngle);
+            flowerShootPoseCloser = poseFactory.of(flowerCenterStartX, flowerCenterStartY-SHOT_DIST_IN-SHOT_EXTRA_IN, flowerCenterStartAngle);
         }
         if (viaOutside()){
             nonFlowerSafeTravelPose = poseFactory.of(safeNonFlowerOutsideX, safeNonFlowerOutsideY, -safeNonFlowerOutsideAngle);

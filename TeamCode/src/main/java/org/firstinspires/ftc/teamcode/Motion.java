@@ -153,16 +153,16 @@ public class Motion extends RobotPart {
             }
 
             // Conditioning and application
-            //f = conditionInput(rawForward * scale);
-            //s = conditionInput(rawLateral * scale);
-            //t = conditionInput(rawHeading * scale);
-            f = rawForward * scale;
-            s = rawLateral * scale;
-            t = rawHeading * scale;
+            f = conditionInput(rawForward * scale);
+            s = conditionInput(rawLateral * scale);
+            t = conditionInput(rawHeading * scale);
 
-            // Auto-aim may replace the rotation (translation stays with the driver)
-            //if (ssom.gamepad1.left_bumper || ssom.gamepad1.right_bumper)
-                //t = applyAim(t);
+            // Auto-aim may replace the rotation (translation stays with the driver) while a
+            // launch bumper is held; otherwise it is idle and forgets its target.
+            if (ssom.gamepad1.left_bumper || ssom.gamepad1.right_bumper)
+                t = applyAim(t);
+            else
+                aimIdle();
 
             boolean inDeadzone = (f == 0.0 && s == 0.0 && t == 0.0);
             if (inDeadzone)
@@ -170,7 +170,10 @@ public class Motion extends RobotPart {
             else
                 follower.manual(f, s, t);
             follower.update();
-            //recordHeading();
+            // Required by auto-aim: camera frames are ~100-150 ms old, and headingAt() looks up
+            // the heading at capture time here. Without it the aim uses the start heading and
+            // turns away from the hive.
+            recordHeading();
         }
     }
 
@@ -231,6 +234,17 @@ public class Motion extends RobotPart {
                 && Math.abs(Math.toDegrees(rate)) < AIM_RATE_TOLERANCE_DPS;
         publishAim(AIM_TURNING, onTarget, target, error, turn);
         return turn;
+    }
+
+    /**
+     * No launch bumper held: drop the target so the next press starts fresh instead of blending
+     * new frames into a target from the last shot. Forgetting the seq lets the next press reuse
+     * the latest frame right away (updateAimTarget still expires it if it is too old).
+     */
+    private void aimIdle() {
+        aimTargetValid = false;
+        lastAimSeq = -1;
+        publishAim(AIM_OFF, false, Double.NaN, Double.NaN, 0);
     }
 
     /** Turns each new Eye measurement into an absolute hive heading; expires stale targets. */
