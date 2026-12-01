@@ -9,8 +9,12 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 
 public class Intake extends RobotPart{
-    private static final double POLLEN_LAUNCH_POWER = 1.0;
-    private static final double NECTAR_LAUNCH_POWER = 1.0;
+    // Belt power while launching, in teleop and auto. Slower than the intake so the flywheel
+    // recovers between balls. 11-29 pollen logs: 0.9 = balls 0.2 s apart, RPM stacked down ~550;
+    // 0.5 = 0.55-0.7 s apart, only 3 balls in a 2 s window. The flywheel recovers in ~0.35 s,
+    // so 0.7 aims for ~0.4 s spacing. Nectar 0.7 is a starting guess, not yet measured.
+    public static final double POLLEN_LAUNCH_POWER = 0.7;
+    public static final double NECTAR_LAUNCH_POWER = 0.7;
     private static final double ENOUGH_JOYSTICK = 0.1;
     private final DcMotor pollenMotor;
     private final DcMotor nectarMotor;

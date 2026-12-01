@@ -391,7 +391,9 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
         Command startFlywheel = infinite(() -> launcher.setVelocityRPM(SHOT_RPM));
         Command standbyFlywheel = instant(() -> launcher.setVelocityRPM(0));
         Command runLauncher = startFlywheel.until(() -> launcher.launchReady());
-        Command launchAll = sequential(runLauncher, allowAll, startPollenIntake, waitMs(3000), stopAll, stopAllIntakes, standbyFlywheel);
+        // Feed slower than the intake so the flywheel recovers between balls (see Intake)
+        Command startPollenFeed = instant(() -> intake.setPollenPower(Intake.POLLEN_LAUNCH_POWER));
+        Command launchAll = sequential(runLauncher, allowAll, startPollenFeed, waitMs(3000), stopAll, stopAllIntakes, standbyFlywheel);
 
         Command zeroSwerve = race(repeat(instant(() -> ((HamFollower) motion.follower).zero()), 1000),
                 waitMs(ZERO_DURATION_MS));
