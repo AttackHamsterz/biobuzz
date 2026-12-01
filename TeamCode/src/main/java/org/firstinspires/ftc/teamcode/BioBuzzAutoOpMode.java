@@ -436,7 +436,9 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
                 driveToGarden,
                 nothing);
         Command maybeCloseFlower = conditional(this::visitCloseFlower,
-                sequential(driveToCloseFlower, mark(13), settleAt(closeFlowerPose), closeFlowerIntake),
+                // Back straight off before the travel leg turns, or the corners swing into the flower
+                sequential(driveToCloseFlower, mark(13), settleAt(closeFlowerPose), closeFlowerIntake,
+                        backOffCloseFlower),
                 nothing);
         Command maybeFarFlower = conditional(this::visitFarFlower,
                 sequential(driveToFarFlower, mark(16), settleAt(farFlowerPose), farFlowerIntake,
