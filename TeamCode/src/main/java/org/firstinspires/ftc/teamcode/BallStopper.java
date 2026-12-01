@@ -61,7 +61,7 @@ public class BallStopper extends RobotPart {
             if ( ssom.gamepad1.right_bumper)
                 ssom.launcher.setVelocityRPM(3400);
             else if (ssom.gamepad1.left_bumper)
-                ssom.launcher.setVelocityRPM(3300);
+                ssom.launcher.setVelocityRPM(3400);
             else
                 ssom.launcher.idle();
 

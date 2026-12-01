@@ -9,7 +9,7 @@ public class Lifter extends RobotPart{
     private static final int CLOSE_ENOUGH = 6;
     private static final int DOWN_TICKS = 2;
     private static final int UP_TICKS = 187;
-    private static final double DOWN_POWER = 0.3;
+    private static final double DOWN_POWER = 0.0;
     private static final double UP_POWER = 1.0;
     private static final double POSITION_P = 10.0;
 

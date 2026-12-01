@@ -17,8 +17,8 @@ public class Motion extends RobotPart {
     private static final double EXPONENT = 3.0;
 
     private boolean turtleMode = false;                          // Engage turtle mode
-    private static final double TURTLE_POWER_SCALE = 0.6;        // Turtle mode max speed
-    private static final double INTAKE_PENALTY_SCALE = 0.4;      // Percent speed to remove when fully intaking
+    private static final double TURTLE_POWER_SCALE = 0.7;        // Turtle mode max speed
+    private static final double INTAKE_PENALTY_SCALE = 0.2;      // Percent speed to remove when fully intaking
     private static final double INTAKE_PENALTY_THRESHOLD = 0.7;  // When intakes are running over this percent, slow down
 
     private boolean pollenForward = false;  // Flip the front of the robot to the pollen intake side
@@ -153,12 +153,16 @@ public class Motion extends RobotPart {
             }
 
             // Conditioning and application
-            f = conditionInput(rawForward * scale);
-            s = conditionInput(rawLateral * scale);
-            t = conditionInput(rawHeading * scale);
+            //f = conditionInput(rawForward * scale);
+            //s = conditionInput(rawLateral * scale);
+            //t = conditionInput(rawHeading * scale);
+            f = rawForward * scale;
+            s = rawLateral * scale;
+            t = rawHeading * scale;
 
             // Auto-aim may replace the rotation (translation stays with the driver)
-            t = applyAim(t);
+            //if (ssom.gamepad1.left_bumper || ssom.gamepad1.right_bumper)
+                //t = applyAim(t);
 
             boolean inDeadzone = (f == 0.0 && s == 0.0 && t == 0.0);
             if (inDeadzone)
@@ -166,7 +170,7 @@ public class Motion extends RobotPart {
             else
                 follower.manual(f, s, t);
             follower.update();
-            recordHeading();
+            //recordHeading();
         }
     }
 

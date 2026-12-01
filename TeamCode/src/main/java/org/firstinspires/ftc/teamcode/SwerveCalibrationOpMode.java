@@ -61,15 +61,18 @@ public class SwerveCalibrationOpMode extends OpMode {
         }
 
         public void getTelemetry(Telemetry telemetry, String prefix){
+            boolean verbose = false;
             telemetry.addData(prefix + " zero", zeroVoltage);
-            telemetry.addData(prefix + " min", minVoltage);
-            telemetry.addData(prefix + " max", maxVoltage);
             telemetry.addData(prefix + " voltage", pod.getVoltage());
             telemetry.addData(prefix + " startAngle", pod.getStartAngleFraction() * 360.0);
-            telemetry.addData(prefix + " angle", angle);
-            telemetry.addData(prefix + " count", encoderCount);
-            telemetry.addData(prefix + " tpower", pod.targetPower);
-            telemetry.addData(prefix + " tangle", pod.targetAngle);
+            if(verbose) {
+                telemetry.addData(prefix + " min", minVoltage);
+                telemetry.addData(prefix + " max", maxVoltage);
+                telemetry.addData(prefix + " angle", angle);
+                telemetry.addData(prefix + " count", encoderCount);
+                telemetry.addData(prefix + " tpower", pod.targetPower);
+                telemetry.addData(prefix + " tangle", pod.targetAngle);
+            }
         }
 
         public void zero(){
