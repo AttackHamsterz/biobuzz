@@ -313,11 +313,13 @@ public class Launcher extends RobotPart{
                 if(target == TargetMode.HIVE) {
                     target = TargetMode.FLOWER;
                     targetVelocityRPM = flowerRPM;
+                    ssom.lifter.lift();
                     // TURRET: setLaunchAngleDegrees(-flowerAngle);
                 }
                 else{
                     target = TargetMode.HIVE;
                     targetVelocityRPM = IDLE_RPM;
+                    ssom.lifter.drop();
                 }
             }
 
