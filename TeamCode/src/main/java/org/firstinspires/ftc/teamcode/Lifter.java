@@ -12,10 +12,10 @@ import java.util.concurrent.TimeUnit;
 public class Lifter extends RobotPart{
     private static final int CLOSE_ENOUGH = 6;
     private static final int DOWN_TICKS = 2;
-    private static final int UP_TICKS = 187;
+    private static final int POLLEN_TICKS = 180;
+    private static final int NECTAR_TICKS = 160;
     private static final double DOWN_POWER = 0.3;
     private static final double UP_POWER = 1.0;
-    private static final double POSITION_P = 10.0;
 
     private final DcMotorEx liftMotor;
 
@@ -24,9 +24,9 @@ public class Lifter extends RobotPart{
         liftMotor = ssom.hardwareMap.get(DcMotorEx.class, "liftMotor");
 
         liftMotor.setMode(DcMotorEx.RunMode.STOP_AND_RESET_ENCODER);
+        liftMotor.setTargetPosition(0);
         liftMotor.setMode(DcMotorEx.RunMode.RUN_TO_POSITION);
         liftMotor.setTargetPositionTolerance(CLOSE_ENOUGH);
-        liftMotor.setPositionPIDFCoefficients(POSITION_P);
         liftMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         liftMotor.setPower(0);
     }
@@ -34,7 +34,7 @@ public class Lifter extends RobotPart{
     public void lift(){
         liftMotor.setMode(DcMotorEx.RunMode.STOP_AND_RESET_ENCODER);
         liftMotor.setMode(DcMotorEx.RunMode.RUN_TO_POSITION);
-        liftMotor.setTargetPosition(UP_TICKS);
+        liftMotor.setTargetPosition(NECTAR_TICKS);
         liftMotor.setPower(UP_POWER);
     }
 
@@ -62,6 +62,12 @@ public class Lifter extends RobotPart{
 
     @Override
     public void loop() {
+        if( ssom.launcher.isFlowerMode()){
+            if(ssom.gamepad1.left_bumper)
+                liftMotor.setTargetPosition(POLLEN_TICKS);
+            if(ssom.gamepad1.right_bumper)
+                liftMotor.setTargetPosition(NECTAR_TICKS);
+        }
     }
 
     @Override

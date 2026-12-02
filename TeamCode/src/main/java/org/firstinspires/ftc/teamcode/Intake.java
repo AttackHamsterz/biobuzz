@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
@@ -18,6 +19,7 @@ public class Intake extends RobotPart{
     private static final double ENOUGH_JOYSTICK = 0.1;
     private final DcMotor pollenMotor;
     private final DcMotor nectarMotor;
+    private final VoltageSensor voltageSensor;
 
     public Intake(StandardSetupOpMode ssom){
         this.ssom = ssom;
@@ -25,6 +27,7 @@ public class Intake extends RobotPart{
         pollenMotor.setDirection(DcMotor.Direction.REVERSE);
         nectarMotor = ssom.hardwareMap.get(DcMotor.class,"nectarIntake"); //need to define channel
         nectarMotor.setDirection(DcMotor.Direction.REVERSE);
+        voltageSensor = ssom.hardwareMap.voltageSensor.iterator().next();
     }
 
     @Override
@@ -68,8 +71,13 @@ public class Intake extends RobotPart{
             boolean ready = ssom.ballStopper != null && ssom.ballStopper.isLaunching();
             if (ssom.gamepad2.left_trigger > ENOUGH_JOYSTICK)
                 pollenMotor.setPower(-ssom.gamepad2.left_trigger);
-            else if(ssom.gamepad1.left_bumper && ready)
-                pollenMotor.setPower(POLLEN_LAUNCH_POWER);
+            else if(ssom.gamepad1.left_bumper && ready) {
+                double power = POLLEN_LAUNCH_POWER;
+                if (voltageSensor != null) {
+                    double voltage = voltageSensor.getVoltage();
+                }
+                pollenMotor.setPower(power);
+            }
             else if (ssom.gamepad1.left_trigger > ENOUGH_JOYSTICK)
                 pollenMotor.setPower(ssom.gamepad1.left_trigger);
             else
@@ -77,8 +85,9 @@ public class Intake extends RobotPart{
 
             if (ssom.gamepad2.right_trigger > ENOUGH_JOYSTICK)
                 nectarMotor.setPower(-ssom.gamepad2.right_trigger);
-            else if(ssom.gamepad1.right_bumper && ready)
+            else if(ssom.gamepad1.right_bumper && ready) {
                 nectarMotor.setPower(NECTAR_LAUNCH_POWER);
+            }
             else if(ssom.gamepad1.right_trigger > ENOUGH_JOYSTICK)
                 nectarMotor.setPower(ssom.gamepad1.right_trigger);
             else
