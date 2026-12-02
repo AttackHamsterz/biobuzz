@@ -8,7 +8,6 @@ import java.util.Timer;
 
 public class BallStopper extends RobotPart {
 
-    //public Servo ballServo = null;
     public Servo pollenServo;
     public Servo nectarServo;
 
@@ -17,14 +16,8 @@ public class BallStopper extends RobotPart {
 
     private static final double POLLEN_OPEN = 0.5;
     private static final double NECTAR_OPEN = 0.5;
-    private static final double POLLEN_CLOSED = 0.75;
-    private static final double NECTAR_CLOSED = 0.25;
-
-    //private static final double NECTAR_POLLEN_OPEN = 0.0;
-    //private static final double NECTAR_OPEN = 0.25;
-    //private static final double ALL_CLOSED = 0.5;
-    //private static final double POLLEN_OPEN = 0.8;
-    //private static final double POLLEN_NECTAR_OPEN = 1.00;
+    private static final double POLLEN_CLOSED = 0.65;
+    private static final double NECTAR_CLOSED = 0.35;
 
     private static final int CLEAR_MS = 500;
     // Driver override: a hive shot that is waiting on auto-aim fires anyway once the flywheel has
@@ -35,8 +28,6 @@ public class BallStopper extends RobotPart {
 
     public BallStopper(StandardSetupOpMode ssom) {
         this.ssom = ssom;
-        //ballServo = ssom.hardwareMap.get(Servo.class, "ballStop");
-        //ballServo.setPosition(ALL_CLOSED);
         pollenServo = ssom.hardwareMap.get(Servo.class, "pollenServo");
         nectarServo = ssom.hardwareMap.get(Servo.class, "nectarServo");
     }
@@ -61,7 +52,7 @@ public class BallStopper extends RobotPart {
             if ( ssom.gamepad1.right_bumper)
                 ssom.launcher.setVelocityRPM(3400);
             else if (ssom.gamepad1.left_bumper)
-                ssom.launcher.setVelocityRPM(3400);
+                ssom.launcher.setVelocityRPM(3350);
             else
                 ssom.launcher.idle();
 
@@ -114,34 +105,6 @@ public class BallStopper extends RobotPart {
             }
             else
                 pollenServo.setPosition(POLLEN_CLOSED);
-            /*
-            if (ssom.gamepad2.right_bumper && ready) {
-                ballServo.setPosition(NECTAR_OPEN);
-                lastTime = now;
-            }
-            else if (ssom.gamepad2.left_bumper && ready) {
-                ballServo.setPosition(POLLEN_OPEN);
-                lastTime = now;
-            }
-            else if (ssom.gamepad1.right_bumper && this.ssom.gamepad1.left_bumper && ready)
-            {
-                if  (ballServo.getPosition() < ALL_CLOSED)
-                    ballServo.setPosition((NECTAR_POLLEN_OPEN));
-                else
-                    ballServo.setPosition((POLLEN_NECTAR_OPEN));
-                lastTime = now;
-            }
-            else if (this.ssom.gamepad1.right_bumper && ready) {
-                ballServo.setPosition(NECTAR_OPEN);
-                lastTime = now;
-            }
-            else if (this.ssom.gamepad1.left_bumper && ready) {
-                ballServo.setPosition(POLLEN_OPEN);
-                lastTime = now;
-            }
-            else
-                ballServo.setPosition((ALL_CLOSED));
-             */
         }
     }
 
@@ -165,70 +128,40 @@ public class BallStopper extends RobotPart {
     }
 
     public boolean pollenOpen(){
-        //double pos = ballServo.getPosition();
-        //return pos == POLLEN_OPEN || pos == NECTAR_POLLEN_OPEN || pos == POLLEN_NECTAR_OPEN;
         return pollenServo.getPosition() == POLLEN_OPEN;
     }
     public boolean nectarOpen(){
-        //double pos = ballServo.getPosition();
-        //return pos == NECTAR_OPEN || pos == NECTAR_POLLEN_OPEN || pos == POLLEN_NECTAR_OPEN;
         return nectarServo.getPosition() == NECTAR_OPEN;
     }
     public boolean bothOpen(){
-        //double pos = ballServo.getPosition();
-        //return pos == NECTAR_POLLEN_OPEN || pos == POLLEN_NECTAR_OPEN;
         return pollenOpen() && nectarOpen();
     }
     public boolean bothClosed(){
-        //double pos = ballServo.getPosition();
-        //return pos == ALL_CLOSED;
         return !nectarOpen() && !pollenOpen();
     }
 
     public void allowPollen(){
         pollenServo.setPosition(POLLEN_OPEN);
-        //double pos = ballServo.getPosition();
-        //if (pos == NECTAR_OPEN)
-        //    ballServo.setPosition(NECTAR_POLLEN_OPEN);
-        //else if(pos == ALL_CLOSED)
-        //    ballServo.setPosition(POLLEN_OPEN);
     }
     public void stopPollen() {
         pollenServo.setPosition(POLLEN_CLOSED);
-        //double pos = ballServo.getPosition();
-        //if (pos == POLLEN_OPEN)
-        //    ballServo.setPosition(ALL_CLOSED);
-        //else if(pos == POLLEN_NECTAR_OPEN || pos == NECTAR_POLLEN_OPEN)
-        //    ballServo.setPosition(NECTAR_OPEN);
     }
 
     public void allowNectar(){
         nectarServo.setPosition(NECTAR_OPEN);
-        //double pos = ballServo.getPosition();
-        //if (pos == POLLEN_OPEN)
-        //    ballServo.setPosition(POLLEN_NECTAR_OPEN);
-        //else if(pos == ALL_CLOSED)
-        //    ballServo.setPosition(NECTAR_OPEN);
     }
 
     public void stopNectar(){
         nectarServo.setPosition(NECTAR_CLOSED);
-        //double pos = ballServo.getPosition();
-        //if (pos == NECTAR_OPEN)
-        //    ballServo.setPosition(ALL_CLOSED);
-        //else if(pos == POLLEN_NECTAR_OPEN || pos == NECTAR_POLLEN_OPEN)
-        //    ballServo.setPosition(NECTAR_OPEN);
     }
 
     public void allowAll(){
         allowPollen();
         allowNectar();
-        //ballServo.setPosition(POLLEN_NECTAR_OPEN);
     }
 
     public void stopAll(){
         stopPollen();
         stopNectar();
-        //ballServo.setPosition(ALL_CLOSED);
     }
 }
