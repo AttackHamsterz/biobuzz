@@ -143,7 +143,7 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
         Command farFlowerIntake = sequential(mark(17), startAllIntakes, race(waitMs(3000), driveToFarExtraFlower), stopNectarIntake,
                 instant(() -> schedule(
                         sequential(
-                                waitMs(500),
+                                waitMs(2000),
                                 stopPollenIntake
                         ))));
         Command maybeFarFlower = conditional(this::visitFarFlower,
