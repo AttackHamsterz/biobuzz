@@ -96,6 +96,10 @@ public class SwerveCalibrationOpMode extends OpMode {
         GearedCoaxialPod frGPod = new GearedCoaxialPod(hardwareMap, Constants.frontRight);
         GearedCoaxialPod blGPod = new GearedCoaxialPod(hardwareMap, Constants.backLeft);
         GearedCoaxialPod brGPod = new GearedCoaxialPod(hardwareMap, Constants.backRight);
+        flGPod.disableDrivePower();
+        frGPod.disableDrivePower();
+        blGPod.disableDrivePower();
+        brGPod.disableDrivePower();
 
         flPod = new Pod(flGPod, Constants.FRONT_LEFT_ZERO, Constants.FRONT_LEFT_MIN+ds, Constants.FRONT_LEFT_MAX-ds);
         frPod = new Pod(frGPod, Constants.FRONT_RIGHT_ZERO, Constants.FRONT_RIGHT_MIN+ds, Constants.FRONT_RIGHT_MAX-ds);

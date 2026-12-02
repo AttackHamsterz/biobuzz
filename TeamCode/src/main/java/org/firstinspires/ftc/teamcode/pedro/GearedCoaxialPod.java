@@ -49,6 +49,7 @@ public class GearedCoaxialPod implements SwervePod {
     private double lastDrivePower = 0;
     private double lastTurnPower = 0;
     private final boolean flipDigitalEncoder;
+    private boolean applyDrivePower = true;
 
     // Replicate the constructor you use in Constants.java
     public GearedCoaxialPod(HardwareMap hardwareMap, CoaxialPodConfig config)
@@ -73,6 +74,13 @@ public class GearedCoaxialPod implements SwervePod {
 
         // Final step: init zero angle after hardware is stable (1000ms)
         new Handler(Looper.getMainLooper()).postDelayed(this::init, 1000);
+    }
+
+    public void disableDrivePower(){
+        applyDrivePower = false;
+    }
+    public void enableDrivePower(){
+        applyDrivePower = true;
     }
 
     /**
@@ -201,7 +209,8 @@ public class GearedCoaxialPod implements SwervePod {
 
         if (Math.abs(drivePower - lastDrivePower) > motorCachingThreshold || (drivePower == 0 && lastDrivePower != 0)) {
             lastDrivePower = drivePower;
-            motor.setPower(drivePower);
+            if (applyDrivePower)
+                motor.setPower(drivePower);
         }
     }
 
@@ -240,7 +249,8 @@ public class GearedCoaxialPod implements SwervePod {
 
     public void setDrivePower(double power){
         lastDrivePower = power;
-        motor.setPower(power);
+        if(applyDrivePower)
+            motor.setPower(power);
     }
 
     public void setServoPower(double power){

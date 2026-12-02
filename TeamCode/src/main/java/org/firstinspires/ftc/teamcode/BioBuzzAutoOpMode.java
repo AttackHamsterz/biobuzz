@@ -45,6 +45,7 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
     public static final long BLUE = (1L << 62);
     public static final long RED = 0;
 
+    protected static final double OFF_ANGLE_SHOT_RPM = 3320.0;
     protected static final double SHOT_RPM = 3200.0;
     protected static final double FIELD_SIZE_IN = 141.5;
     protected static final double SHOT_DIST_IN = 19.0;
@@ -59,7 +60,7 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
     protected final PoseFactory poseFactory = PoseFactory.degrees();
     protected final long config;
 
-    // Timings in ms. Read when start() builds the schedule, so anything that
+    // Timings in MS. Read when start() builds the schedule, so anything that
     // sets them during INIT (a subclass or a Driver Station selector) takes effect.
     protected long startDelayMs = 0;    // wait before moving, to stay clear of a partner
     protected long BLOCK_WAIT_MS = 3000;  // wait at the block pose for the hive to tip
@@ -159,6 +160,9 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
     protected final double closeParkY = 108.0;
     protected final double closeParkAngle = 270.0;
 
+    // Configurable variables
+    protected double shotRPM;
+
     // Configurable Poses
     protected Pose startPose;
     protected Pose blockPose;
@@ -223,11 +227,13 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
             blockPose = poseFactory.of(offCenterBlockX, offCenterBlockY, offCenterBlockAngle);
             nonFlowerShootPose = poseFactory.of(offCenterStartX, offCenterStartY+SHOT_DIST_IN, 45);
             nonFlowerShootPoseCloser = poseFactory.of(offCenterStartX, offCenterStartY+SHOT_DIST_IN+SHOT_EXTRA_IN, 45);
+            shotRPM = SHOT_RPM;
         } else {
             startPose = poseFactory.of(centerStartX, centerStartY, centerStartAngle);
             blockPose = poseFactory.of(centerBlockX, centerBlockY, centerBlockAngle);
             nonFlowerShootPose = poseFactory.of(centerStartX, centerStartY+SHOT_DIST_IN, centerStartAngle);
             nonFlowerShootPoseCloser = poseFactory.of(centerStartX, centerStartY+SHOT_DIST_IN+SHOT_EXTRA_IN, centerStartAngle);
+            shotRPM = OFF_ANGLE_SHOT_RPM;
         }
         if (viaOutside()){
             nonFlowerSafeTravelPose = poseFactory.of(safeNonFlowerOutsideX, safeNonFlowerOutsideY, safeNonFlowerOutsideAngle);
@@ -375,7 +381,7 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
         });
         
         Command nothing = instant(() -> {});
-        Command startPollenIntake = instant(() -> intake.setPollenPower(0.5));
+        Command startPollenIntake = instant(() -> intake.setPollenPower(1.0));
         Command startNectarIntake = instant(() -> intake.setNectarPower(1.0));
         Command startAllIntakes = sequential(startPollenIntake, startNectarIntake);
         Command stopPollenIntake = instant(() -> intake.setPollenPower(0.0));
@@ -387,13 +393,13 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
         Command allowAll = instant(() -> ballStopper.allowAll());
         Command stopAll = instant(()-> ballStopper.stopAll());
 
-        Command instantFlywheel = instant(() -> launcher.setVelocityRPM(SHOT_RPM));
-        Command startFlywheel = infinite(() -> launcher.setVelocityRPM(SHOT_RPM));
+        Command instantFlywheel = instant(() -> launcher.setVelocityRPM(shotRPM));
+        Command startFlywheel = infinite(() -> launcher.setVelocityRPM(shotRPM));
         Command standbyFlywheel = instant(() -> launcher.setVelocityRPM(0));
         Command runLauncher = startFlywheel.until(() -> launcher.launchReady());
         // Feed slower than the intake so the flywheel recovers between balls (see Intake)
         Command startPollenFeed = instant(() -> intake.setPollenPower(Intake.POLLEN_LAUNCH_POWER));
-        Command launchAll = sequential(runLauncher, allowAll, startPollenFeed, waitMs(3000), stopAll, stopAllIntakes, standbyFlywheel);
+        Command launchAll = sequential(stopAllIntakes, runLauncher, allowAll, startPollenFeed, waitMs(3000), stopAll, stopAllIntakes, standbyFlywheel);
 
         Command zeroSwerve = race(repeat(instant(() -> ((HamFollower) motion.follower).zero()), 1000),
                 waitMs(ZERO_DURATION_MS));
@@ -406,21 +412,15 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
                 nothing, sequential(instantFlywheel, driveToNonFlowerShoot, parallel(driveToNonFlowerShootClose, launchAll)));
         Command maybeFlowerShoot = conditional(this::disableFlowerShoot,
                 nothing,
-                sequential(instantFlywheel, driveToFlowerShoot, parallel(driveToFlowerShootClose, launchAll)));
+                sequential(instantFlywheel, driveToFlowerShoot,
+                        conditional(eye::flowerup,
+                                parallel(driveToFlowerShootClose, launchAll),
+                                nothing),
+                        standbyFlywheel));
 
         // The extra-push drives set no step of their own, so they log under the intake step
-        Command closeFlowerIntake = sequential(mark(14), startAllIntakes, race(waitMs(2500), driveToCloseExtraFlower), stopNectarIntake,
-                instant(() -> schedule(
-                    sequential(
-                        waitMs(500),
-                        stopPollenIntake
-                ))));
-        Command farFlowerIntake = sequential(mark(17), startAllIntakes, race(waitMs(2500), driveToFarExtraFlower), stopNectarIntake,
-                instant(() -> schedule(
-                    sequential(
-                        waitMs(500),
-                        stopPollenIntake
-                ))));
+        Command closeFlowerIntake = sequential(mark(14), startAllIntakes, race(waitMs(2500), driveToCloseExtraFlower), stopNectarIntake);
+        Command farFlowerIntake = sequential(mark(17), startAllIntakes, race(waitMs(2500), driveToFarExtraFlower), stopNectarIntake);
         Command maybeBlock = conditional(this::disableBlock,
                 nothing,
                 sequential(

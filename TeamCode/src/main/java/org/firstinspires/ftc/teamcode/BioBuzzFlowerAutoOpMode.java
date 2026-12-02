@@ -14,7 +14,6 @@ import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
 import com.pedropathing.ivy.Command;
-import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
@@ -104,15 +103,13 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
         });
 
         Command nothing = instant(() -> {});
-        Command startPollenIntake = instant(() -> intake.setPollenPower(0.9));
+        Command startPollenIntake = instant(() -> intake.setPollenPower(1.0));
         Command startNectarIntake = instant(() -> intake.setNectarPower(1.0));
         Command startAllIntakes = sequential(startPollenIntake, startNectarIntake);
         Command stopPollenIntake = instant(() -> intake.setPollenPower(0.0));
         Command stopNectarIntake = instant(() -> intake.setNectarPower(0.0));
         Command stopAllIntakes = sequential(stopNectarIntake,stopPollenIntake);
 
-        Command allowPollen = instant(() -> ballStopper.allowPollen());
-        Command allowNectar = instant(() -> ballStopper.allowNectar());
         Command allowAll = instant(() -> ballStopper.allowAll());
         Command stopAll = instant(()-> ballStopper.stopAll());
 
@@ -122,7 +119,7 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
         Command runLauncher = startFlywheel.until(() -> launcher.launchReady());
         // Feed slower than the intake so the flywheel recovers between balls (see Intake)
         Command startPollenFeed = instant(() -> intake.setPollenPower(Intake.POLLEN_LAUNCH_POWER));
-        Command launchAll = sequential(runLauncher, allowAll, startPollenFeed, waitMs(2000), stopAll, stopAllIntakes, standbyFlywheel);
+        Command launchAll = sequential(stopAllIntakes, runLauncher, allowAll, startPollenFeed, waitMs(2000), stopAll, stopAllIntakes, standbyFlywheel);
 
         Command zeroSwerve = race(repeat(instant(() -> ((HamFollower) motion.follower).zero()), 1000),
                 waitMs(ZERO_DURATION_MS));
@@ -140,17 +137,11 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
                         mark(21), parallel(driveToFlowerShootClose, launchAll)));
 
         // The extra-push drives set no step of their own, so they log under the intake step
-        Command farFlowerIntake = sequential(mark(17), startAllIntakes, race(waitMs(3000), driveToFarExtraFlower), stopNectarIntake,
-                instant(() -> schedule(
-                        sequential(
-                                waitMs(500),
-                                stopPollenIntake
-                        ))));
+        Command farFlowerIntake = sequential(mark(17), startAllIntakes, race(waitMs(3000), driveToFarExtraFlower), stopNectarIntake);
         Command maybeFarFlower = conditional(this::visitFarFlower,
                 sequential(driveToFarFlower, mark(16), settleAt(farFlowerPose), farFlowerIntake,
                         backOffFarFlower),
                 nothing);
-
 
         // The overall schedule
         schedule(
@@ -160,9 +151,12 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
                         // Normal schedule
                         sequential(
                                 startDelay,
-                                maybeFlowerShoot,
-                                maybeFarFlower,
-                                maybeFlowerShoot,
+                                conditional(eye::flowerup,
+                                        sequential(
+                                            maybeFlowerShoot,
+                                            maybeFarFlower,
+                                            maybeFlowerShoot),
+                                        nothing),
                                 driveToPark,
                                 zeroSwerve)));
     }
