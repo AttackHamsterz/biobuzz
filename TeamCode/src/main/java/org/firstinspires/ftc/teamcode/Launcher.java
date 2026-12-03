@@ -102,6 +102,8 @@ public class Launcher extends RobotPart{
     // RPM calculations
     private double currentRPM;
     private double flowerRPM;
+    private double nectarRPM = 3400;
+    private double pollenRPM = 3350;
 
     public Launcher(StandardSetupOpMode ssom){
         this.ssom = ssom;
@@ -308,6 +310,24 @@ public class Launcher extends RobotPart{
 
         // Flower processing
         if(!ssom.ignoreGamepad) {
+            // Shooting
+            if ( ssom.gamepad1.right_bumper) {
+                if(ssom.gamepad1.aWasPressed())
+                    nectarRPM -= 50;
+                if(ssom.gamepad1.yWasPressed())
+                    nectarRPM += 50;
+                ssom.launcher.setVelocityRPM(nectarRPM);
+            }
+            else if (ssom.gamepad1.left_bumper) {
+                if(ssom.gamepad1.aWasPressed())
+                    pollenRPM -= 50;
+                if(ssom.gamepad1.yWasPressed())
+                    pollenRPM += 50;
+                ssom.launcher.setVelocityRPM(pollenRPM);
+            }
+            else
+                ssom.launcher.idle();
+
             // Switch modes
             if(ssom.gamepad2.touchpadWasPressed()){
                 if(target == TargetMode.HIVE) {
@@ -347,12 +367,6 @@ public class Launcher extends RobotPart{
                 // if(ssom.gamepad2.rightBumperWasPressed()) {
                 //     setLaunchAngleDegrees(flowerAngle);
                 // }
-            }
-            else{
-                if(ssom.gamepad1.aWasPressed())
-                    targetVelocityRPM -= 50;
-                if(ssom.gamepad1.yWasPressed())
-                    targetVelocityRPM += 50;
             }
             // TURRET: User 2 can override launch angle to get the camera aiming back on track
             // else if (Math.abs(ssom.gamepad2.left_stick_y) > 0.05 || Math.abs(ssom.gamepad2.left_stick_x) >= 0.05)

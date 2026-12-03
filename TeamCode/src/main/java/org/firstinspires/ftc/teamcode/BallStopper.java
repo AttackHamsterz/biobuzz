@@ -4,8 +4,6 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 import com.qualcomm.robotcore.hardware.Servo;
 
-import java.util.Timer;
-
 public class BallStopper extends RobotPart {
 
     public Servo pollenServo;
@@ -49,13 +47,6 @@ public class BallStopper extends RobotPart {
     public void loop() {
         if (!ssom.ignoreGamepad)
         {
-            if ( ssom.gamepad1.right_bumper)
-                ssom.launcher.setVelocityRPM(3400);
-            else if (ssom.gamepad1.left_bumper)
-                ssom.launcher.setVelocityRPM(3350);
-            else
-                ssom.launcher.idle();
-
             // Latch: once the flywheel is ready, stay "launching" until every launch bumper is
             // released. The flywheel sits near the ready threshold and dips on each shot, so
             // re-checking raw ready every loop closed the gate and stopped the feed mid-ball.
