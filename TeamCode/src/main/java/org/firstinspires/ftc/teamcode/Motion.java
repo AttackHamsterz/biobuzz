@@ -13,9 +13,14 @@ public class Motion extends RobotPart {
     private double externalTurn;
     private double f, s, t;
 
+    private static final double SPEED_POWER = 1.0;
+    private static final double CHILL_POWER = 0.9;
+    private static final double TURTLE_POWER = 0.7;
+
     private static final double DEAD_ZONE_SIZE = 0.05;
     private static final double EXPONENT = 3.0;
 
+    private boolean speedMode = false;
     private boolean turtleMode = false;                          // Engage turtle mode
     private static final double TURTLE_POWER_SCALE = 0.7;        // Turtle mode max speed
     private static final double INTAKE_PENALTY_SCALE = 0.2;      // Percent speed to remove when fully intaking
@@ -117,10 +122,21 @@ public class Motion extends RobotPart {
     @Override
     public void loop() {
         if(!ssom.ignoreGamepad) {
-            // In and out of turtle mode
+            // In and out of different speed modes
             if (ssom.gamepad1.touchpadWasPressed()) {
-                turtleMode = !turtleMode;
+                turtleMode = true;
+                speedMode = false;
             }
+            if (ssom.gamepad1.xWasPressed()) {
+                turtleMode = false;
+                speedMode = false;
+            }
+            if (ssom.gamepad1.bWasPressed()) {
+                turtleMode = false;
+                speedMode = true;
+            }
+
+            // Roboto Orientation
             if(ssom.gamepad1.dpadLeftWasPressed()){
                 pollenForward = true;
                 nectarForward = false;
@@ -128,6 +144,10 @@ public class Motion extends RobotPart {
             if(ssom.gamepad1.dpadRightWasPressed()){
                 pollenForward = false;
                 nectarForward = true;
+            }
+            if(ssom.gamepad1.dpadUpWasPressed()){
+                pollenForward = false;
+                nectarForward = false;
             }
             if(ssom.gamepad1.dpadUpWasPressed()){
                 pollenForward = false;
@@ -143,13 +163,15 @@ public class Motion extends RobotPart {
             double rawHeading = -ssom.gamepad1.right_stick_x;
 
             // Scale applied to driving (turtle mode of course but also slow down when intake is humming)
-            double scale = 1.0;
-            if (turtleMode){
-                scale = TURTLE_POWER_SCALE;
+            double scale;
+            if(turtleMode){
+                scale = TURTLE_POWER;
             }
-            else if(ssom.gamepad1.left_trigger > INTAKE_PENALTY_THRESHOLD || ssom.gamepad1.right_trigger > INTAKE_PENALTY_THRESHOLD){
-                double penaltyPercent = Range.clip((Math.max(ssom.gamepad1.left_trigger, ssom.gamepad1.right_trigger) - INTAKE_PENALTY_THRESHOLD) / (1.0 - INTAKE_PENALTY_THRESHOLD),0, 1);
-                scale = 1.0 - penaltyPercent * INTAKE_PENALTY_SCALE;
+            else if(speedMode){
+                scale = SPEED_POWER;
+            }
+            else{
+                scale = CHILL_POWER;
             }
 
             // Conditioning and application
