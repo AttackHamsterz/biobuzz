@@ -348,6 +348,12 @@ public class Launcher extends RobotPart{
                 //     setLaunchAngleDegrees(flowerAngle);
                 // }
             }
+            else{
+                if(ssom.gamepad1.aWasPressed())
+                    targetVelocityRPM -= 50;
+                if(ssom.gamepad1.yWasPressed())
+                    targetVelocityRPM += 50;
+            }
             // TURRET: User 2 can override launch angle to get the camera aiming back on track
             // else if (Math.abs(ssom.gamepad2.left_stick_y) > 0.05 || Math.abs(ssom.gamepad2.left_stick_x) >= 0.05)
             //     setLaunchAngleDegrees(-Math.toDegrees(Math.atan2(-ssom.gamepad2.left_stick_y, -ssom.gamepad2.left_stick_x)) + 90.0);

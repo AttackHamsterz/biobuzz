@@ -495,11 +495,11 @@ public class Eye extends RobotPart {
             telemetry.addData("FlowerHiveUp", flowerHiveUp);
             Position temp = aimResult;
             if(temp != null){
-                telemetry.addData("aim x", temp.x);
-                telemetry.addData("aim y", temp.y);
-                telemetry.addData("aim z", temp.z);
+                //telemetry.addData("aim x", temp.x);
+                //telemetry.addData("aim y", temp.y);
+                //telemetry.addData("aim z", temp.z);
+                telemetry.addData("dist", Math.sqrt(temp.x*temp.x+temp.y*temp.y+temp.z*temp.z));
             }
-
         }
     }
 }

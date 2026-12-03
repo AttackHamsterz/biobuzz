@@ -15,7 +15,7 @@ public abstract class RobotPart {
     //   16 - Launcher
     //   32 - Lift
     //   So to dump Motion, Eye and Intake: 0b00001101 -or- 1+4+8
-    public static final int DEBUG = 4+16+32;
+    public static final int DEBUG = 4+16;
 
     public abstract void init();
     public abstract void start();
