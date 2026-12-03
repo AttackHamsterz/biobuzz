@@ -495,10 +495,12 @@ public class Eye extends RobotPart {
             telemetry.addData("FlowerHiveUp", flowerHiveUp);
             Position temp = aimResult;
             if(temp != null){
-                //telemetry.addData("aim x", temp.x);
-                //telemetry.addData("aim y", temp.y);
-                //telemetry.addData("aim z", temp.z);
-                telemetry.addData("dist", Math.sqrt(temp.x*temp.x+temp.y*temp.y+temp.z*temp.z));
+                // Floor distance to the aim point, same as AimMeasurement.distanceIn
+                double distIn = Math.hypot(temp.unit.toInches(temp.x), temp.unit.toInches(temp.y));
+                telemetry.addData("HiveDist", "%.1f in (%.2f m)", distIn, distIn * 0.0254);
+                telemetry.addData("aim x", temp.x);
+                telemetry.addData("aim y", temp.y);
+                telemetry.addData("aim z", temp.z);
             }
         }
     }
