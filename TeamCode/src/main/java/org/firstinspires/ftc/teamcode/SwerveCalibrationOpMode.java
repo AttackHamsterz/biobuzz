@@ -14,7 +14,7 @@ import org.firstinspires.ftc.teamcode.pedro.HamSwerve;
 
 import java.util.List;
 
-@TeleOp(name="TeleOp: Swerve Calibration", group="Z")
+@TeleOp(name="TeleOp: Swerve Calibration", group="B")
 public class SwerveCalibrationOpMode extends OpMode {
 
     private List<LynxModule> allHubs;
@@ -62,12 +62,12 @@ public class SwerveCalibrationOpMode extends OpMode {
 
         public void getTelemetry(Telemetry telemetry, String prefix){
             boolean verbose = false;
-            telemetry.addData(prefix + " zero", zeroVoltage);
-            telemetry.addData(prefix + " voltage", pod.getVoltage());
-            telemetry.addData(prefix + " startAngle", pod.getStartAngleFraction() * 360.0);
+            telemetry.addData(prefix + " zeroVoltage", zeroVoltage);
+            telemetry.addData(prefix + " currVoltage", pod.getVoltage());
             if(verbose) {
                 telemetry.addData(prefix + " min", minVoltage);
                 telemetry.addData(prefix + " max", maxVoltage);
+                telemetry.addData(prefix + " startAngle", pod.getStartAngleFraction() * 360.0);
                 telemetry.addData(prefix + " angle", angle);
                 telemetry.addData(prefix + " count", encoderCount);
                 telemetry.addData(prefix + " tpower", pod.targetPower);

@@ -46,19 +46,19 @@ public class Constants {
     public static final boolean AUTO_BRAKE_MODE = true;
 
     // 2026-11-08 - Cal
-    public static final double FRONT_LEFT_ZERO = 0.301;
+    public static final double FRONT_LEFT_ZERO = 0.305;
     public static final double FRONT_LEFT_MIN = 0.013;
     public static final double FRONT_LEFT_MAX = 3.225;
 
-    public static final double FRONT_RIGHT_ZERO = 0.984;
+    public static final double FRONT_RIGHT_ZERO = 0.965;
     public static final double FRONT_RIGHT_MIN = 0.014;
     public static final double FRONT_RIGHT_MAX = 3.229;
 
-    public static final double BACK_LEFT_ZERO = 0.471;
+    public static final double BACK_LEFT_ZERO = 0.472;
     public static final double BACK_LEFT_MIN = 0.015;
     public static final double BACK_LEFT_MAX = 3.222;
 
-    public static final double BACK_RIGHT_ZERO = 2.698;
+    public static final double BACK_RIGHT_ZERO = 2.542;
     public static final double BACK_RIGHT_MIN = 0.02;
     public static final double BACK_RIGHT_MAX = 3.224;
 
