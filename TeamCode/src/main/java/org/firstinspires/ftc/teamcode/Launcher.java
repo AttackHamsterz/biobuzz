@@ -102,7 +102,7 @@ public class Launcher extends RobotPart{
     // RPM calculations
     private double currentRPM;
     private double flowerRPM;
-    private double nectarRPM = 3300;
+    private double nectarRPM = 3350;
     private double pollenRPM = 3250;
 
     public Launcher(StandardSetupOpMode ssom){
