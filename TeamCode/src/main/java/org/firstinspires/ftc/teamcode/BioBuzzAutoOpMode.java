@@ -247,7 +247,7 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
             nonFlowerSafeTravelPose = poseFactory.of(safeNonFlowerTunnelX, safeNonFlowerTunnelY, safeNonFlowerTunnelAngle);
             flowerSafeTravelPose = poseFactory.of(safeFlowerTunnelX, safeFlowerTunnelY, safeFlowerTunnelAngle);
             flowerShootPose = poseFactory.of(safeFlowerTunnelX, flowerCenterStartY-SHOT_DIST_IN-SHOT_EXTRA_IN, flowerCenterStartAngle);
-            flowerShootPoseCloser = poseFactory.of(safeFlowerTunnelX, flowerCenterStartY-SHOT_DIST_IN-SHOT_EXTRA_IN, flowerCenterStartAngle);
+            flowerShootPoseCloser = poseFactory.of(safeFlowerTunnelX, flowerCenterStartY-SHOT_DIST_IN-SHOT_EXTRA_IN, flowerCenterStartAngle-5);
         }
         if (farPark()) {
             parkPose = poseFactory.of(farParkX, farParkY, farParkAngle);
@@ -426,7 +426,7 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
                 nothing,
                 sequential(instantFlywheel, driveToFlowerShoot, flowerShotDelay,
                         conditional(eye::flowerup,
-                                parallel(driveToFlowerShootClose, launchAll),
+                                parallel(driveToFlowerShootClose, sequential(waitMs(500), launchAll)),
                                 nothing),
                         standbyFlywheel));
 
