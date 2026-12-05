@@ -38,12 +38,12 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
         if (offCenterStart()) {
             startPose = poseFactory.of(flowerOffCenterStartX, flowerOffCenterStartY, flowerOffCenterStartAngle);
             blockPose = poseFactory.of(flowerOffCenterBlockX, flowerOffCenterBlockY, flowerOffCenterBlockAngle);
-            flowerShootPose = poseFactory.of(flowerOffCenterStartX, flowerOffCenterStartY-SHOT_DIST_IN, -45);
+            flowerShootPose = poseFactory.of(flowerOffCenterStartX, flowerOffCenterStartY-SHOT_DIST_IN-SHOT_EXTRA_IN, -45);
             flowerShootPoseCloser = poseFactory.of(flowerOffCenterStartX, flowerOffCenterStartY-SHOT_DIST_IN-SHOT_EXTRA_IN, -45);
         } else {
             startPose = poseFactory.of(flowerCenterStartX, flowerCenterStartY, flowerCenterStartAngle);
             blockPose = poseFactory.of(flowerCenterBlockX, flowerCenterBlockY, flowerCenterBlockAngle);
-            flowerShootPose = poseFactory.of(flowerCenterStartX, flowerCenterStartY-SHOT_DIST_IN, flowerCenterStartAngle);
+            flowerShootPose = poseFactory.of(flowerCenterStartX, flowerCenterStartY-SHOT_DIST_IN-SHOT_EXTRA_IN, flowerCenterStartAngle);
             flowerShootPoseCloser = poseFactory.of(flowerCenterStartX, flowerCenterStartY-SHOT_DIST_IN-SHOT_EXTRA_IN, flowerCenterStartAngle);
         }
         if (viaOutside()){
@@ -57,8 +57,11 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
         }
         if (farPark()) {
             parkPose = poseFactory.of(farParkX, farParkY, farParkAngle);
+            parkExtraPose = poseFactory.of(farParkX, farParkY+PARK_DIST_IN, farParkAngle);
         } else {
             parkPose = poseFactory.of(closeParkX, closeParkY, closeParkAngle);
+            parkExtraPose = poseFactory.of(closeParkX, closeParkY+PARK_DIST_IN, closeParkAngle);
+
         }
 
         // Initialize
@@ -99,6 +102,12 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
             step = 7;
             Pose currentPose = motion.follower.pose();
             Pose nextPose = parkPose;
+            return follow(motion.follower, line(currentPose, nextPose).linear(currentPose, nextPose, turnEndFraction));
+        });
+        Command driveToParkExtra = lazy(() -> {
+            step = 7;
+            Pose currentPose = motion.follower.pose();
+            Pose nextPose = parkExtraPose;
             return follow(motion.follower, line(currentPose, nextPose).linear(currentPose, nextPose, turnEndFraction));
         });
 
@@ -156,8 +165,12 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
                                             maybeFlowerShoot,
                                             maybeFarFlower,
                                             maybeFlowerShoot),
-                                        nothing),
+                                        driveToFlowerShootClose),
+
                                 driveToPark,
+                                //driveToParkExtra,
+                                //driveToPark,
+                                stopAllIntakes,
                                 zeroSwerve)));
     }
 }
