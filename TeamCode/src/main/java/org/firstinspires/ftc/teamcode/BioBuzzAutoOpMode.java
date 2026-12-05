@@ -247,7 +247,7 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
             nonFlowerSafeTravelPose = poseFactory.of(safeNonFlowerTunnelX, safeNonFlowerTunnelY, safeNonFlowerTunnelAngle);
             flowerSafeTravelPose = poseFactory.of(safeFlowerTunnelX, safeFlowerTunnelY, safeFlowerTunnelAngle);
             flowerShootPose = poseFactory.of(safeFlowerTunnelX, flowerCenterStartY-SHOT_DIST_IN-SHOT_EXTRA_IN, flowerCenterStartAngle);
-            flowerShootPoseCloser = poseFactory.of(safeFlowerTunnelX, flowerCenterStartY-SHOT_DIST_IN-SHOT_EXTRA_IN, flowerCenterStartAngle-5);
+            flowerShootPoseCloser = poseFactory.of(safeFlowerTunnelX, flowerCenterStartY-SHOT_DIST_IN-SHOT_EXTRA_IN, flowerCenterStartAngle);
         }
         if (farPark()) {
             parkPose = poseFactory.of(farParkX, farParkY, farParkAngle);
@@ -410,7 +410,7 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
         Command runLauncher = startFlywheel.until(() -> launcher.launchReady());
         // Feed slower than the intake so the flywheel recovers between balls (see Intake)
         Command startPollenFeed = instant(() -> intake.setPollenPower(Intake.POLLEN_LAUNCH_POWER));
-        Command launchAll = sequential(stopAllIntakes, runLauncher, allowAll, startPollenFeed, waitMs(3000), stopAll, stopAllIntakes, standbyFlywheel);
+        Command launchAll = sequential(stopAllIntakes, runLauncher, allowAll, startPollenFeed, waitMs(2500), stopAll, stopAllIntakes, standbyFlywheel);
         Command flowerShotDelay = waitMs(FLOWER_SHOT_DELAY_MS).until(() -> eye.flowerup());
 
         Command zeroSwerve = race(repeat(instant(() -> ((HamFollower) motion.follower).zero()), 1000),
