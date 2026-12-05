@@ -62,7 +62,7 @@ public class Constants {
     public static final double BACK_RIGHT_MIN = 0.02;
     public static final double BACK_RIGHT_MAX = 3.224;
 
-    public static final double WEIGHT_SCALE = 1.1;
+    public static final double WEIGHT_SCALE = 1.2;
     public static final double FRICTION_COEF = 0.0; //0.0005
     // Error is in radians and the >90 deg flip caps it, so 0.38 gives ~0.3 turn power at 30 deg off.
     // 2026-11-08: tried 0.7: pods overshot (FR swung -58 -> +82 -> -39 deg in 0.4 s on a straight
