@@ -159,7 +159,7 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
     protected final double farParkAngle = 270.0;
 
     protected final double closeParkX = 15;
-    protected final double closeParkY = 88.0;
+    protected final double closeParkY = 89.0;
     protected final double closeParkAngle = 270.0;
 
     // Configurable variables
