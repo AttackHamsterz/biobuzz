@@ -46,7 +46,7 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
     public static final long RED = 0;
 
     protected static final double OFF_ANGLE_SHOT_RPM = 3220.0;
-    protected static final double SHOT_RPM = 3200.0;
+    protected static final double SHOT_RPM = 3100.0;
     protected static final double FIELD_SIZE_IN = 141.5;
     protected static final double SHOT_DIST_IN = 20.0;
     //original shot distance inches was 22.0 before the go forward thing
@@ -467,4 +467,8 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
                                 stopAllIntakes,
                                 zeroSwerve)));
     }
+    //shoot at the beginning
+    //check if it tipped or not
+    //IF TIPPED: grab from close flower, travel to far, shoot far, grab from far flower, shoot far, park
+    //IF NOT TIPPED: grab from close flower, shoot close, travel to far, shoot far, grab from far flower, shoot far, park
 }
