@@ -38,13 +38,11 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
         if (offCenterStart()) {
             startPose = poseFactory.of(flowerOffCenterStartX, flowerOffCenterStartY, flowerOffCenterStartAngle);
             blockPose = poseFactory.of(flowerOffCenterBlockX, flowerOffCenterBlockY, flowerOffCenterBlockAngle);
-            flowerShootPose = poseFactory.of(flowerOffCenterStartX, flowerOffCenterStartY-SHOT_DIST_IN-SHOT_EXTRA_IN, -45);
-            flowerShootPoseCloser = poseFactory.of(flowerOffCenterStartX, flowerOffCenterStartY-SHOT_DIST_IN-SHOT_EXTRA_IN, -45);
+            flowerShootPose = poseFactory.of(flowerOffCenterStartX, flowerOffCenterStartY-SHOT_DIST_IN, -45);
         } else {
             startPose = poseFactory.of(flowerCenterStartX, flowerCenterStartY, flowerCenterStartAngle);
             blockPose = poseFactory.of(flowerCenterBlockX, flowerCenterBlockY, flowerCenterBlockAngle);
-            flowerShootPose = poseFactory.of(flowerCenterStartX, flowerCenterStartY-SHOT_DIST_IN-SHOT_EXTRA_IN, flowerCenterStartAngle);
-            flowerShootPoseCloser = poseFactory.of(flowerCenterStartX, flowerCenterStartY-SHOT_DIST_IN-SHOT_EXTRA_IN, flowerCenterStartAngle);
+            flowerShootPose = poseFactory.of(flowerCenterStartX, flowerCenterStartY-SHOT_DIST_IN, flowerCenterStartAngle);
         }
         if (viaOutside()){
             nonFlowerSafeTravelPose = poseFactory.of(safeNonFlowerOutsideX, safeNonFlowerOutsideY, -safeNonFlowerOutsideAngle);
@@ -74,11 +72,6 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
             step = 20;
             Pose currentPose = motion.follower.pose();
             Pose nextPose = flowerShootPose;
-            return follow(motion.follower, line(currentPose, nextPose).linear(currentPose, nextPose, turnEndFraction));
-        });
-        Command driveToFlowerShootClose = lazy(() -> {
-            Pose currentPose = motion.follower.pose();
-            Pose nextPose = flowerShootPoseCloser;
             return follow(motion.follower, line(currentPose, nextPose).linear(currentPose, nextPose, turnEndFraction));
         });
         Command driveToFarFlower = lazy(() -> {
@@ -143,7 +136,7 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
                 // Settle before launching: coming back from the far flower is a ~180 deg turn,
                 // and on 11-29 the balls left 16-34 deg short of the shoot heading
                 sequential(instantFlywheel, driveToFlowerShoot, mark(24), settleAt(flowerShootPose),
-                        mark(21), parallel(driveToFlowerShootClose, launchAll)));
+                        mark(21), launchAll));
 
         // The extra-push drives set no step of their own, so they log under the intake step
         Command farFlowerIntake = sequential(mark(17), startAllIntakes, race(waitMs(3000), driveToFarExtraFlower), stopNectarIntake);
@@ -165,8 +158,7 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
                                             maybeFlowerShoot,
                                             maybeFarFlower,
                                             maybeFlowerShoot),
-                                        driveToFlowerShootClose),
-
+                                        nothing),
                                 driveToPark,
                                 //driveToParkExtra,
                                 //driveToPark,
