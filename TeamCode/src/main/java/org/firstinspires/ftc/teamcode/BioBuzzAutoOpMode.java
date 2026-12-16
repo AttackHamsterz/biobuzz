@@ -446,6 +446,13 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
                 sequential(driveToFarFlower, mark(16), settleAt(farFlowerPose), farFlowerIntake,
                         backOffFarFlower),
                 nothing);
+        Command CloseDriveOpposite = conditional(eye::flowerup,
+                maybeFlowerShoot,
+                nothing);
+
+        Command FarDriveOpposite = conditional(eye::flowerup,
+                maybeNonFlowerShoot,
+                nothing);
 
 
         // The overall schedule
