@@ -21,10 +21,7 @@ public class Lifter extends RobotPart{
     private static final double DOWN_KF = 0.01;
 
     private static final int DOWN_TICKS = 2;
-    private static final int POLLEN_TICKS = 160;
-    private static final int NECTAR_TICKS = 160;
-    private static final double DOWN_POWER = 0.3;
-    private static final double UP_POWER = 1.0;
+    private static final int UP_TICKS = 160;
 
     private final DcMotorEx liftMotor;
 
@@ -41,13 +38,13 @@ public class Lifter extends RobotPart{
     public void lift(){
         liftMotor.setMode(DcMotorEx.RunMode.STOP_AND_RESET_ENCODER);
         liftMotor.setMode(DcMotorEx.RunMode.RUN_TO_POSITION);
-        liftMotor.setTargetPosition(NECTAR_TICKS);
-        liftMotor.setPower(UP_POWER);
+        liftMotor.setTargetPosition(UP_TICKS);
+        liftMotor.setPower(1.0);
     }
 
     public void drop(){
         liftMotor.setTargetPosition(DOWN_TICKS);
-        liftMotor.setPower(DOWN_POWER);
+        liftMotor.setPower(0.3);
 
         // Schedule a thread to kill all power
         ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
@@ -71,9 +68,9 @@ public class Lifter extends RobotPart{
     public void loop() {
         if( ssom.launcher.isFlowerMode()){
             if(ssom.gamepad1.left_bumper)
-                liftMotor.setTargetPosition(POLLEN_TICKS);
+                liftMotor.setTargetPosition(UP_TICKS);
             if(ssom.gamepad1.right_bumper)
-                liftMotor.setTargetPosition(NECTAR_TICKS);
+                liftMotor.setTargetPosition(UP_TICKS);
         }
     }
 
