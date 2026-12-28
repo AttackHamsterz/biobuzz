@@ -11,6 +11,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.pedro.GearedCoaxialPod;
 import org.firstinspires.ftc.teamcode.pedro.HamSwerve;
+import org.firstinspires.ftc.teamcode.pedro.SwerveStorage;
 
 import java.util.List;
 
@@ -24,6 +25,8 @@ public class SwerveCalibrationOpMode extends OpMode {
     private Pod brPod;
     private Follower follower;
     private boolean pressed = false;
+    private boolean zeroed = false;     // b was pressed, so there are new zeros to save
+    private String saveStatus = "";
     private HamSwerve swerve;
 
     /**
@@ -101,10 +104,12 @@ public class SwerveCalibrationOpMode extends OpMode {
         blGPod.disableDrivePower();
         brGPod.disableDrivePower();
 
-        flPod = new Pod(flGPod, Constants.FRONT_LEFT_ZERO, Constants.FRONT_LEFT_MIN+ds, Constants.FRONT_LEFT_MAX-ds);
-        frPod = new Pod(frGPod, Constants.FRONT_RIGHT_ZERO, Constants.FRONT_RIGHT_MIN+ds, Constants.FRONT_RIGHT_MAX-ds);
-        blPod = new Pod(blGPod, Constants.BACK_LEFT_ZERO, Constants.BACK_LEFT_MIN+ds, Constants.BACK_LEFT_MAX-ds);
-        brPod = new Pod(brGPod, Constants.BACK_RIGHT_ZERO, Constants.BACK_RIGHT_MIN+ds, Constants.BACK_RIGHT_MAX-ds);
+        double[] zeroes = SwerveStorage.loadZeroes();
+        saveStatus = "Zeros in use: " + SwerveStorage.zeroSource();
+        flPod = new Pod(flGPod, zeroes[0], Constants.FRONT_LEFT_MIN+ds, Constants.FRONT_LEFT_MAX-ds);
+        frPod = new Pod(frGPod, zeroes[1], Constants.FRONT_RIGHT_MIN+ds, Constants.FRONT_RIGHT_MAX-ds);
+        blPod = new Pod(blGPod, zeroes[2], Constants.BACK_LEFT_MIN+ds, Constants.BACK_LEFT_MAX-ds);
+        brPod = new Pod(brGPod, zeroes[3], Constants.BACK_RIGHT_MIN+ds, Constants.BACK_RIGHT_MAX-ds);
 
         swerve = new HamSwerve(hardwareMap, Constants.driveConfig,
                 blGPod, flGPod, brGPod, frGPod);
@@ -117,6 +122,10 @@ public class SwerveCalibrationOpMode extends OpMode {
     public void start(){
         // Init the pods right before we start looping
         // Magnetic encoder should have settled
+        // Read it fresh, in case the wheels were moved since INIT
+        for (LynxModule hub : allHubs) {
+            hub.clearBulkCache();
+        }
         flPod.pod.init();
         frPod.pod.init();
         blPod.pod.init();
@@ -136,6 +145,8 @@ public class SwerveCalibrationOpMode extends OpMode {
                 frPod.zero();
                 blPod.zero();
                 brPod.zero();
+                zeroed = true;
+                saveStatus = "New zeros NOT saved. Press left bumper to save";
                 pressed = true;
             }
         }else if(gamepad1.a){
@@ -144,6 +155,19 @@ public class SwerveCalibrationOpMode extends OpMode {
                 frPod.pod.init();
                 blPod.pod.init();
                 brPod.pod.init();
+                pressed = true;
+            }
+        }else if(gamepad1.left_bumper){
+            if(!pressed){
+                saveZeros();
+                pressed = true;
+            }
+        }else if(gamepad1.x && gamepad1.right_bumper){
+            // Needs both, so one stray press can't delete good zeros
+            if(!pressed){
+                zeroed = false;
+                saveStatus = SwerveStorage.clearZeroes()
+                        ? "Saved zeros DELETED. Stop and INIT to use Constants.java" : "DELETE FAILED";
                 pressed = true;
             }
         }else{
@@ -187,13 +211,33 @@ public class SwerveCalibrationOpMode extends OpMode {
         getTelemetry(telemetry);
     }
 
+    private void saveZeros() {
+        if(!zeroed) {
+            saveStatus = "Nothing to save. Align the wheels and press b/circle first";
+            return;
+        }
+        // An unplugged encoder reads about 0 V
+        for (Pod p : new Pod[]{flPod, frPod, blPod, brPod}) {
+            if(p.zeroVoltage < 0.005) {
+                saveStatus = "NOT SAVED: " + p.pod.name() + " reads 0 V. Check its encoder cable";
+                return;
+            }
+        }
+        boolean saved = SwerveStorage.saveZeroes(flPod.zeroVoltage, frPod.zeroVoltage,
+                blPod.zeroVoltage, brPod.zeroVoltage);
+        saveStatus = saved ? "Zeros SAVED. Stop and INIT to use them" : "SAVE FAILED";
+    }
+
     public void getTelemetry(Telemetry telemetry) {
+        telemetry.addLine(saveStatus);
         if(gamepad1.x) {
             telemetry.addLine("Left stick left turns wheels counterclockwise from above");
             telemetry.addLine("Left stick forward spins wheels forward");
             telemetry.addLine("Flip directions in software if they do not behave");
             telemetry.addLine("Align wheels (gears face same direction +x).  Press b/circle for zeroVoltage");
-            telemetry.addLine("Press a/x for new initAngle. Set zero voltages in software and recompile");
+            telemetry.addLine("Then press left bumper to save the zeros on the hub, stop, and INIT again");
+            telemetry.addLine("Hold x/square and press right bumper to delete the saved zeros (back to Constants.java)");
+            telemetry.addLine("Press a/x for new initAngle (uses the zeros loaded at INIT)");
             telemetry.addLine("Press y, triangle to absolute zero wheel positions");
         }
         else {

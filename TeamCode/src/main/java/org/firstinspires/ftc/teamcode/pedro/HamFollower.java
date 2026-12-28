@@ -20,6 +20,11 @@ public class HamFollower extends Follower {
         zero = true;
     }
 
+    /** Call when an op mode stops, after the last update() */
+    public void savePodAngles(){
+        ((HamSwerve)drivetrain).saveAngles();
+    }
+
     @Override
     public void update(double deltaTime) {
         if(zero) {

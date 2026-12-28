@@ -20,6 +20,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -213,6 +214,9 @@ public class RunLog {
         }
         configVars("swerve.", Constants.driveConfig, lines);
         configVars("pinpoint.", Constants.localizerConfig, lines);
+        // The pod zeros in use (FL, FR, BL, BR). Constants.*_ZERO is not used when zeros are saved on the hub.
+        lines.add("podZeros.inUse=" + Arrays.toString(SwerveStorage.loadZeroes()));
+        lines.add("podZeros.source=" + SwerveStorage.zeroSource());
         // 2026-11-08: voltage compensation is off, so every power is a fraction of this. Read once
         // at the start of the run; a battery swap otherwise looks like a tuning change.
         HamSwerve s = swerve();
