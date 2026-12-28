@@ -6,6 +6,9 @@ import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.util.RobotLog;
 
+import org.firstinspires.ftc.teamcode.pedro.HamFollower;
+import org.firstinspires.ftc.teamcode.pedro.SwerveStorage;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -82,6 +85,9 @@ public class StandardSetupOpMode extends OpMode {
         partsList.add(Map.entry(eye, 50));
         partsList.add(Map.entry(lifter, 50));
 
+        // Shown during INIT
+        telemetry.addData("Pod zeros", SwerveStorage.zeroSource());
+
         // Init parts
         for (Map.Entry<RobotPart, Integer> entry : partsList) {
             entry.getKey().init();
@@ -149,8 +155,10 @@ public class StandardSetupOpMode extends OpMode {
 
     @Override
     public void stop(){
-        // Flatten the stoppers
-        ballStopper.allowAll();
+        // Flatten the stoppers (the test op modes don't create them)
+        if (ballStopper != null) {
+            ballStopper.allowAll();
+        }
 
         // Stop accepting new tasks
         threadPool.shutdown();
@@ -170,6 +178,11 @@ public class StandardSetupOpMode extends OpMode {
             threadPool.shutdownNow();
             // Preserve interrupt status
             Thread.currentThread().interrupt();
+        }
+
+        // Stop the pods and save their angles for the next op mode, now that the part loops are done
+        if (motion != null) {
+            ((HamFollower) motion.follower).savePodAngles();
         }
 
         // Flush the launch log after the part loops have stopped writing to it

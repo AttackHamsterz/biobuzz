@@ -1,4 +1,8 @@
 package org.firstinspires.ftc.teamcode.pedro;
+
+import android.os.Handler;
+import android.os.Looper;
+
 import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.drivetrain.Drivetrain;
 import com.pedropathing.math.Vector2D;
@@ -7,10 +11,12 @@ import com.pedropathing.revhub.drivetrains.SwervePod;
 import com.pedropathing.utils.Angle;
 import com.pedropathing.utils.Pair;
 import com.pedropathing.utils.Utils;
+import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.Range;
+import com.qualcomm.robotcore.util.RobotLog;
 
 import java.util.Arrays;
 import java.util.HashMap;
@@ -29,6 +35,17 @@ import java.util.Map;
  * <a href="https://pedropathing.com/docs/pathing/reference/coordinates">Coordinates</a>.
  */
 public class HamSwerve implements Drivetrain {
+    // Saved wheel angles are used only if every magnetic encoder is within this of its saved angle.
+    // From replaying 84 back-to-back runs (Nov 6-29 logs): 5 would have started one pod 51 deg
+    // wrong (stopped at 53, then straightened, looked 4.6 off). 4 had no wrong starts.
+    private static final double SAVED_ANGLE_TOLERANCE_DEG = 4.0;
+    // If every wheel looks at least this close to straight, the saved angles are ignored. Wheels
+    // straightened by hand were within 10 in 68 of the 84 starts. Keep it under 12.9, which is what
+    // a 90 deg strafe looks like to the encoders.
+    private static final double STRAIGHT_TOLERANCE_DEG = 10.0;
+    // Wait between cutting power and reading the angles to save
+    private static final long ANGLE_SETTLE_MS = 100;
+
     private final List<SwervePod> pods;
     private final SwerveConfig config;
 
@@ -40,6 +57,7 @@ public class HamSwerve implements Drivetrain {
     private double powerScaling;
 
     private final VoltageSensor voltageSensor;
+    private final List<LynxModule> hubs;
 
     /**
      * @param pods SwervePods, coaxial or differential
@@ -48,8 +66,81 @@ public class HamSwerve implements Drivetrain {
         this.config = config;
         this.voltageSensor = hardwareMap.voltageSensor.iterator().next();
         this.pods = Arrays.asList(pods);
+        this.hubs = hardwareMap.getAll(LynxModule.class);
 
         setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
+
+        // The pods were built first with the same delay on the same thread, so their init() runs first
+        new Handler(Looper.getMainLooper()).postDelayed(this::restoreAngles, 1000);
+    }
+
+    /**
+     * Lets the pods start correctly when they are more than ~25 deg from straight at INIT, using
+     * the wheel angles saved when the last op mode stopped. It is all four pods or none: if any
+     * encoder disagrees (a wheel was moved by hand), every pod keeps the normal near-straight start.
+     * If all four already look straight the saved angles are ignored, so straightening the wheels
+     * before INIT always clears a wrong saved angle.
+     */
+    private void restoreAngles() {
+        double[] saved = SwerveStorage.loadState();
+        if (saved == null) return;
+
+        double[] fractions = new double[pods.size()];
+        boolean straight = true;
+        for (int i = 0; i < fractions.length; i++) {
+            int index = SwerveStorage.podIndex(pods.get(i).name());
+            if (index < 0 || !(pods.get(i) instanceof GearedCoaxialPod)) return;
+            double measured = ((GearedCoaxialPod) pods.get(i)).getStartAngleFraction();
+            // The encoder repeats every 51.4 deg, so measured can differ from saved by multiples of that
+            RobotLog.ii("Hamsterz", "%s angle at INIT: measured %.1f, saved %.1f deg",
+                    pods.get(i).name(), measured * 360.0, Math.toDegrees(saved[index]));
+            if (Math.abs(measured) * 360.0 > STRAIGHT_TOLERANCE_DEG) straight = false;
+            fractions[i] = GearedCoaxialPod.matchSavedAngle(measured, saved[index], SAVED_ANGLE_TOLERANCE_DEG);
+            if (Double.isNaN(fractions[i])) {
+                RobotLog.ii("Hamsterz", "Saved pod angles ignored: %s doesn't match", pods.get(i).name());
+                return;
+            }
+        }
+        if (straight) {
+            RobotLog.ii("Hamsterz", "Saved pod angles not needed: wheels are straight");
+            return;
+        }
+
+        for (int i = 0; i < fractions.length; i++)
+            ((GearedCoaxialPod) pods.get(i)).setStartAngleFraction(fractions[i]);
+        RobotLog.ii("Hamsterz", "Saved pod angles used");
+    }
+
+    /** Stops the pods and saves the wheel angles for the next op mode. Call when an op mode stops. */
+    public void saveAngles() {
+        // Cut all power first, so the robot isn't still driving while we wait and write the file
+        for (SwervePod pod : pods) {
+            if (pod instanceof GearedCoaxialPod) {
+                ((GearedCoaxialPod) pod).setDrivePower(0);
+                ((GearedCoaxialPod) pod).setServoPower(0);
+            }
+        }
+
+        // Let the wheels finish turning, then read them fresh
+        try {
+            Thread.sleep(ANGLE_SETTLE_MS);
+        } catch (InterruptedException e) {
+            // Hub reads fail on an interrupted thread, so there is no good angle to save
+            Thread.currentThread().interrupt();
+            return;
+        }
+        for (LynxModule hub : hubs)
+            hub.clearBulkCache();
+
+        double[] angles = new double[4];
+        for (SwervePod pod : pods) {
+            int index = SwerveStorage.podIndex(pod.name());
+            if (index < 0 || !(pod instanceof GearedCoaxialPod)) return;
+            GearedCoaxialPod geared = (GearedCoaxialPod) pod;
+            if (!geared.isInitialized()) return; // stopped within 1 s of INIT, no real angle yet
+            angles[index] = geared.getAngle();
+        }
+        SwerveStorage.saveState(angles[0], angles[1], angles[2], angles[3]);
     }
 
     /**

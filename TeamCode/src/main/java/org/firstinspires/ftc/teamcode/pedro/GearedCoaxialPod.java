@@ -42,7 +42,8 @@ public class GearedCoaxialPod implements SwervePod {
     private final double analogMinVoltage;
     private final double analogMaxVoltage;
     private final double analogZeroVoltage;
-    private double startAngleFraction;
+    private volatile double startAngleFraction;
+    private volatile boolean initialized = false; // getAngle() is wrong until init() has run
 
     private final double servoCachingThreshold;
     private final double motorCachingThreshold;
@@ -62,7 +63,8 @@ public class GearedCoaxialPod implements SwervePod {
         podOffset = config.podOffset.get();
         analogMinVoltage = config.analogMinVoltage.get();
         analogMaxVoltage = config.analogMaxVoltage.get();
-        analogZeroVoltage = config.angleOffsetRad.get();
+        // Saved on the hub by Swerve Calibration, otherwise the Constants.java zero
+        analogZeroVoltage = SwerveStorage.loadZero(name, config.angleOffsetRad.get());
         servoCachingThreshold = config.servoCachingThreshold.get();
         motorCachingThreshold = config.motorCachingThreshold.get();
         // Counter acts the control hub flipping the encoder when reversing the motor
@@ -104,6 +106,31 @@ public class GearedCoaxialPod implements SwervePod {
         // Reset the encoder now that we know the angle offset from zero
         motor.setMode(DcMotorEx.RunMode.STOP_AND_RESET_ENCODER);
         motor.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
+        initialized = true;
+    }
+
+    public boolean isInitialized(){
+        return initialized;
+    }
+
+    /**
+     * The magnetic encoder repeats 7 times per wheel turn, so init() can only assume the wheel is
+     * near straight. This uses a saved angle to pick the right one of the 7.
+     * @param measuredFraction start angle from init(), in wheel turns
+     * @param savedRad saved wheel angle in radians
+     * @return the start angle in wheel turns, or NaN if the encoder doesn't agree with savedRad
+     */
+    static double matchSavedAngle(double measuredFraction, double savedRad, double toleranceDeg){
+        double savedFraction = savedRad / TWO_PI;
+        double repeats = Math.rint((savedFraction - measuredFraction) * ENCODER_GEAR_RATIO);
+        double fraction = measuredFraction + repeats / ENCODER_GEAR_RATIO;
+        if (!(Math.abs(fraction - savedFraction) * 360.0 <= toleranceDeg))
+            return Double.NaN;
+        return fraction - Math.rint(fraction); // -0.5 to 0.5 turns
+    }
+
+    public void setStartAngleFraction(double fraction){
+        startAngleFraction = fraction;
     }
 
     @Override
