@@ -20,6 +20,11 @@ public class HamFollower extends Follower {
         zero = true;
     }
 
+    /** Auto: call right after building. See HamSwerve.assumeStraightStart() */
+    public void assumeStraightStart(){
+        ((HamSwerve)drivetrain).assumeStraightStart();
+    }
+
     /** Call when an op mode stops, after the last update() */
     public void savePodAngles(){
         ((HamSwerve)drivetrain).saveAngles();
@@ -28,7 +33,7 @@ public class HamFollower extends Follower {
     @Override
     public void update(double deltaTime) {
         if(zero) {
-            ((HamSwerve)drivetrain).zero();
+            ((HamSwerve)drivetrain).straighten();
         }
         else{
             super.update(deltaTime);

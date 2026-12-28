@@ -58,6 +58,12 @@ public class HamSwerve implements Drivetrain {
 
     private final VoltageSensor voltageSensor;
     private final List<LynxModule> hubs;
+    private volatile boolean assumeStraightStart = false;
+
+    // Straightening the wheels at the end of auto. In the Nov-Dec 2026 logs, wheels on the floor
+    // mostly stalled 5-25 deg short at steering power 0.30 and below, and always turned at 0.35 and up.
+    private static final double STRAIGHTEN_MIN_TURN_POWER = 0.35; // raise if wheels stall short, lower if they wobble
+    private static final double STRAIGHTEN_DONE_DEG = 4.0;        // close enough, stop using the minimum
 
     /**
      * @param pods SwervePods, coaxial or differential
@@ -74,32 +80,64 @@ public class HamSwerve implements Drivetrain {
         new Handler(Looper.getMainLooper()).postDelayed(this::restoreAngles, 1000);
     }
 
+    /** Auto: assume every wheel is straight or exactly backward, and don't use the saved angles.
+     *  Call right after building, before the pods finish starting up (1 s). */
+    public void assumeStraightStart() {
+        assumeStraightStart = true;
+    }
+
     /**
-     * Lets the pods start correctly when they are more than ~25 deg from straight at INIT, using
-     * the wheel angles saved when the last op mode stopped. It is all four pods or none: if any
-     * encoder disagrees (a wheel was moved by hand), every pod keeps the normal near-straight start.
-     * If all four already look straight the saved angles are ignored, so straightening the wheels
-     * before INIT always clears a wrong saved angle.
+     * Works out which way the wheels point at INIT. The encoders repeat every 51.4 deg, so on
+     * their own the pods can only assume they are within ~25 deg of straight.
+     *
+     * Auto: each wheel is straight or backward, whichever its encoder is closer to.
+     *
+     * Everything else: use the wheel angles saved when the last op mode stopped. It is all four
+     * pods or none: if any encoder disagrees (a wheel was moved by hand), every pod keeps the
+     * normal near-straight start. If all four already look straight the saved angles are ignored,
+     * so straightening the wheels before INIT always clears a wrong saved angle.
      */
     private void restoreAngles() {
-        double[] saved = SwerveStorage.loadState();
-        if (saved == null) return;
+        for (SwervePod pod : pods)
+            if (SwerveStorage.podIndex(pod.name()) < 0 || !(pod instanceof GearedCoaxialPod)) return;
 
+        if (assumeStraightStart) {
+            for (SwervePod p : pods) {
+                GearedCoaxialPod pod = (GearedCoaxialPod) p;
+                double measured = pod.getStartAngleFraction();
+                double fraction = GearedCoaxialPod.straightOrBackward(measured);
+                pod.setStartAngleFraction(fraction);
+                RobotLog.ii("Hamsterz", "%s angle at auto INIT: measured %.1f deg, starting at %.1f",
+                        pod.name(), measured * 360.0, fraction * 360.0);
+            }
+            return;
+        }
+
+        double[] saved = SwerveStorage.loadState();
         double[] fractions = new double[pods.size()];
         boolean straight = true;
+        String mismatch = "";
+        // Go through all four even after a mismatch, so the log shows every pod
         for (int i = 0; i < fractions.length; i++) {
-            int index = SwerveStorage.podIndex(pods.get(i).name());
-            if (index < 0 || !(pods.get(i) instanceof GearedCoaxialPod)) return;
-            double measured = ((GearedCoaxialPod) pods.get(i)).getStartAngleFraction();
-            // The encoder repeats every 51.4 deg, so measured can differ from saved by multiples of that
-            RobotLog.ii("Hamsterz", "%s angle at INIT: measured %.1f, saved %.1f deg",
-                    pods.get(i).name(), measured * 360.0, Math.toDegrees(saved[index]));
-            if (Math.abs(measured) * 360.0 > STRAIGHT_TOLERANCE_DEG) straight = false;
-            fractions[i] = GearedCoaxialPod.matchSavedAngle(measured, saved[index], SAVED_ANGLE_TOLERANCE_DEG);
-            if (Double.isNaN(fractions[i])) {
-                RobotLog.ii("Hamsterz", "Saved pod angles ignored: %s doesn't match", pods.get(i).name());
-                return;
+            GearedCoaxialPod pod = (GearedCoaxialPod) pods.get(i);
+            double measured = pod.getStartAngleFraction();
+            if (saved == null) {
+                RobotLog.ii("Hamsterz", "%s angle at INIT: measured %.1f deg, none saved", pod.name(), measured * 360.0);
+                continue;
             }
+            double savedRad = saved[SwerveStorage.podIndex(pod.name())];
+            // "off" allows for the encoder repeating every 51.4 deg
+            RobotLog.ii("Hamsterz", "%s angle at INIT: measured %.1f, saved %.1f deg, off %.1f",
+                    pod.name(), measured * 360.0, Math.toDegrees(savedRad),
+                    Math.IEEEremainder(measured * 360.0 - Math.toDegrees(savedRad), 360.0 / 7.0));
+            if (Math.abs(measured) * 360.0 > STRAIGHT_TOLERANCE_DEG) straight = false;
+            fractions[i] = GearedCoaxialPod.matchSavedAngle(measured, savedRad, SAVED_ANGLE_TOLERANCE_DEG);
+            if (Double.isNaN(fractions[i])) mismatch += " " + pod.name();
+        }
+        if (saved == null) return;
+        if (!mismatch.isEmpty()) {
+            RobotLog.ii("Hamsterz", "Saved pod angles ignored, no match:%s", mismatch);
+            return;
         }
         if (straight) {
             RobotLog.ii("Hamsterz", "Saved pod angles not needed: wheels are straight");
@@ -324,7 +362,16 @@ public class HamSwerve implements Drivetrain {
         return podVectors;
     }
 
+    /** End of auto: turns the wheels straight, with enough steering power that they don't stall short */
+    public void straighten(){
+        zero(STRAIGHTEN_MIN_TURN_POWER);
+    }
+
     public void zero(){
+        zero(0);
+    }
+
+    private void zero(double minTurnPower){
         double forward = 1;
         double strafe = 0;
         double rotation = 0;
@@ -369,7 +416,7 @@ public class HamSwerve implements Drivetrain {
 
         for (int podNum = 0; podNum < pods.size(); podNum++) {
             GearedCoaxialPod pod = (GearedCoaxialPod)pods.get(podNum);
-            pod.move(podVectors[podNum].theta(), 0, false, false);
+            pod.move(podVectors[podNum].theta(), 0, false, false, minTurnPower, STRAIGHTEN_DONE_DEG);
         }
     }
 

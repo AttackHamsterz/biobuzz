@@ -7,6 +7,7 @@ import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.pedro.HamFollower;
 
 public class Motion extends RobotPart {
     public Follower follower;
@@ -86,6 +87,9 @@ public class Motion extends RobotPart {
     public Motion(StandardSetupOpMode ssom){
         this.ssom = ssom;
         follower = Constants.create(ssom.hardwareMap);
+        // The wheels are set straight by hand before auto (at worst facing backward)
+        if (ssom instanceof AutoOpMode)
+            ((HamFollower) follower).assumeStraightStart();
         externalTurn = 0;
     }
     public void setTurn(double turn) { externalTurn = turn; }
