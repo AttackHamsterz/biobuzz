@@ -7,7 +7,6 @@ import static com.pedropathing.ivy.commands.Commands.infinite;
 import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.commands.Commands.lazy;
 import static com.pedropathing.ivy.commands.Commands.waitMs;
-import static com.pedropathing.ivy.groups.Groups.parallel;
 import static com.pedropathing.ivy.groups.Groups.race;
 import static com.pedropathing.ivy.groups.Groups.repeat;
 import static com.pedropathing.ivy.groups.Groups.sequential;
@@ -95,13 +94,13 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
             step = 7;
             Pose currentPose = motion.follower.pose();
             Pose nextPose = parkPose;
-            return follow(motion.follower, line(currentPose, nextPose).linear(currentPose, nextPose, turnEndFraction));
+            return follow(motion.follower, line(currentPose, nextPose).linear(currentPose, nextPose, 0.5));
         });
         Command driveToParkExtra = lazy(() -> {
             step = 7;
             Pose currentPose = motion.follower.pose();
             Pose nextPose = parkExtraPose;
-            return follow(motion.follower, line(currentPose, nextPose).linear(currentPose, nextPose, turnEndFraction));
+            return follow(motion.follower, line(currentPose, nextPose).linear(currentPose, nextPose, 0.5));
         });
 
         Command nothing = instant(() -> {});
@@ -120,7 +119,7 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
         Command standbyFlywheel = instant(() -> launcher.setVelocityRPM(0));
         Command runLauncher = startFlywheel.until(() -> launcher.launchReady());
         // Feed slower than the intake so the flywheel recovers between balls (see Intake)
-        Command startPollenFeed = instant(() -> intake.setPollenPower(Intake.POLLEN_LAUNCH_POWER));
+        Command startPollenFeed = instant(() -> intake.setPollenPower(Intake.POLLEN_LAUNCH_POWER-0.05));
         Command launchAll = sequential(stopAllIntakes, runLauncher, allowAll, startPollenFeed, waitMs(2000), stopAll, stopAllIntakes, standbyFlywheel);
 
         Command zeroSwerve = race(repeat(instant(() -> ((HamFollower) motion.follower).zero()), 1000),

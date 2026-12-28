@@ -10,9 +10,18 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 public class Lifter extends RobotPart{
-    private static final int CLOSE_ENOUGH = 6;
+    private static final double UP_KP = 0.005;
+    private static final double UP_KI = 0.0;
+    private static final double UP_KD = 0.0;
+    private static final double UP_KF = 0.05;
+
+    private static final double DOWN_KP = 0.003;
+    private static final double DOWN_KI = 0.0;
+    private static final double DOWN_KD = 0.0;
+    private static final double DOWN_KF = 0.01;
+
     private static final int DOWN_TICKS = 2;
-    private static final int POLLEN_TICKS = 180;
+    private static final int POLLEN_TICKS = 160;
     private static final int NECTAR_TICKS = 160;
     private static final double DOWN_POWER = 0.3;
     private static final double UP_POWER = 1.0;
@@ -24,9 +33,7 @@ public class Lifter extends RobotPart{
         liftMotor = ssom.hardwareMap.get(DcMotorEx.class, "liftMotor");
 
         liftMotor.setMode(DcMotorEx.RunMode.STOP_AND_RESET_ENCODER);
-        liftMotor.setTargetPosition(0);
-        liftMotor.setMode(DcMotorEx.RunMode.RUN_TO_POSITION);
-        liftMotor.setTargetPositionTolerance(CLOSE_ENOUGH);
+        liftMotor.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
         liftMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         liftMotor.setPower(0);
     }

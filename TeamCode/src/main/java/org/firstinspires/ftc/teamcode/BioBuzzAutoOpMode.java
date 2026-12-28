@@ -46,7 +46,7 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
     public static final long RED = 0;
 
     protected static final double OFF_ANGLE_SHOT_RPM = 3220.0;
-    protected static final double SHOT_RPM = 3100.0;
+    protected static final double SHOT_RPM = 3000.0;
     protected static final double FIELD_SIZE_IN = 141.5;
     protected static final double SHOT_DIST_IN = 20.0;
     //original shot distance inches was 22.0 before the go forward thing
