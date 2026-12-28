@@ -129,6 +129,19 @@ public class GearedCoaxialPod implements SwervePod {
         return fraction - Math.rint(fraction); // -0.5 to 0.5 turns
     }
 
+    /**
+     * For auto, where the wheels are set straight but may face backward. A straight wheel reads
+     * near 0 deg and a backward one near +/-25.7, so this picks whichever is closer.
+     * @param measuredFraction start angle from init(), in wheel turns
+     * @return the start angle in wheel turns, near 0 or near half a turn
+     */
+    static double straightOrBackward(double measuredFraction){
+        // Halfway between the two readings: 12.9 deg
+        if (Math.abs(measuredFraction) <= 0.25 / ENCODER_GEAR_RATIO)
+            return measuredFraction;
+        return matchSavedAngle(measuredFraction, Math.PI, 360.0);
+    }
+
     public void setStartAngleFraction(double fraction){
         startAngleFraction = fraction;
     }
