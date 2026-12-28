@@ -60,6 +60,11 @@ public class HamSwerve implements Drivetrain {
     private final List<LynxModule> hubs;
     private volatile boolean assumeStraightStart = false;
 
+    // Straightening the wheels at the end of auto. In the Nov-Dec 2026 logs, wheels on the floor
+    // mostly stalled 5-25 deg short at steering power 0.30 and below, and always turned at 0.35 and up.
+    private static final double STRAIGHTEN_MIN_TURN_POWER = 0.35; // raise if wheels stall short, lower if they wobble
+    private static final double STRAIGHTEN_DONE_DEG = 4.0;        // close enough, stop using the minimum
+
     /**
      * @param pods SwervePods, coaxial or differential
      */
@@ -357,7 +362,16 @@ public class HamSwerve implements Drivetrain {
         return podVectors;
     }
 
+    /** End of auto: turns the wheels straight, with enough steering power that they don't stall short */
+    public void straighten(){
+        zero(STRAIGHTEN_MIN_TURN_POWER);
+    }
+
     public void zero(){
+        zero(0);
+    }
+
+    private void zero(double minTurnPower){
         double forward = 1;
         double strafe = 0;
         double rotation = 0;
@@ -402,7 +416,7 @@ public class HamSwerve implements Drivetrain {
 
         for (int podNum = 0; podNum < pods.size(); podNum++) {
             GearedCoaxialPod pod = (GearedCoaxialPod)pods.get(podNum);
-            pod.move(podVectors[podNum].theta(), 0, false, false);
+            pod.move(podVectors[podNum].theta(), 0, false, false, minTurnPower, STRAIGHTEN_DONE_DEG);
         }
     }
 
