@@ -58,7 +58,6 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
         } else {
             parkPose = poseFactory.of(closeParkX, closeParkY, closeParkAngle);
             parkExtraPose = poseFactory.of(closeParkX, closeParkY+PARK_DIST_IN, closeParkAngle);
-
         }
 
         // Initialize
@@ -73,11 +72,16 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
             Pose nextPose = flowerShootPose;
             return follow(motion.follower, line(currentPose, nextPose).linear(currentPose, nextPose, turnEndFraction));
         });
+        Command driveToSetupFarFlower = lazy(() -> {
+            Pose currentPose = motion.follower.pose();
+            Pose nextPose = farFlowerPose.withY(flowerShootPose.y());
+            return follow(motion.follower, fastLine(currentPose, nextPose, 0.01));
+        });
         Command driveToFarFlower = lazy(() -> {
             step = 6;
             Pose currentPose = motion.follower.pose();
             Pose nextPose = farFlowerPose;
-            return follow(motion.follower, line(currentPose, nextPose).linear(currentPose, nextPose, 0.05));
+            return follow(motion.follower, line(currentPose, nextPose).linear(currentPose, nextPose, 0.001));
         });
         Command driveToFarExtraFlower = lazy(() -> {
             Pose currentPose = motion.follower.pose();
@@ -119,7 +123,7 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
         Command standbyFlywheel = instant(() -> launcher.setVelocityRPM(0));
         Command runLauncher = startFlywheel.until(() -> launcher.launchReady());
         // Feed slower than the intake so the flywheel recovers between balls (see Intake)
-        Command startPollenFeed = instant(() -> intake.setPollenPower(Intake.POLLEN_LAUNCH_POWER-0.05));
+        Command startPollenFeed = instant(() -> intake.setPollenPower(Intake.POLLEN_LAUNCH_POWER));
         Command launchAll = sequential(stopAllIntakes, runLauncher, allowAll, startPollenFeed, waitMs(SHOOT_MS), stopAll, stopAllIntakes, standbyFlywheel);
 
         Command zeroSwerve = race(repeat(instant(() -> ((HamFollower) motion.follower).zero()), 1000),
@@ -140,7 +144,7 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
         // The extra-push drives set no step of their own, so they log under the intake step
         Command farFlowerIntake = sequential(mark(17), startAllIntakes, race(waitMs(3000), driveToFarExtraFlower), stopNectarIntake);
         Command maybeFarFlower = conditional(this::visitFarFlower,
-                sequential(driveToFarFlower, mark(16), settleAt(farFlowerPose), farFlowerIntake,
+                sequential(driveToSetupFarFlower,driveToFarFlower, mark(16), settleAt(farFlowerPose), farFlowerIntake,
                         backOffFarFlower),
                 nothing);
 
