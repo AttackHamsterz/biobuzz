@@ -187,15 +187,6 @@ public class GearedCoaxialPod implements SwervePod {
     }
 
     public void move(double targetAngleRad, double drivePower, boolean ignoreAngleChanges, boolean minimizeRotation) {
-        move(targetAngleRad, drivePower, ignoreAngleChanges, minimizeRotation, 0, 0);
-    }
-
-    /**
-     * @param minTurnPower least steering power to use while the wheel is more than minTurnErrorDeg
-     *                     from its target, so it doesn't stall short (0 = off)
-     */
-    public void move(double targetAngleRad, double drivePower, boolean ignoreAngleChanges, boolean minimizeRotation,
-                     double minTurnPower, double minTurnErrorDeg) {
         drivePower *= Constants.TESTING_POWER_LIMIT;
         // Debug
         targetAngle = targetAngleRad * 180.0 / Math.PI;
@@ -240,11 +231,6 @@ public class GearedCoaxialPod implements SwervePod {
                     -1.0, 1.0
             );
         }
-
-        // Only raises power that already pushes toward the target, never the controller's braking
-        if (Math.abs(errorRad) > Math.toRadians(minTurnErrorDeg) && turnPower * errorRad > 0
-                && Math.abs(turnPower) < minTurnPower)
-            turnPower = Math.copySign(minTurnPower, errorRad);
 
         logActualDeg = Math.toDegrees(actualRad);
         logDesiredDeg = Math.toDegrees(desiredRad);

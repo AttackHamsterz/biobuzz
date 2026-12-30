@@ -33,7 +33,7 @@ public class HamFollower extends Follower {
     @Override
     public void update(double deltaTime) {
         if(zero) {
-            ((HamSwerve)drivetrain).straighten();
+            ((HamSwerve)drivetrain).zero();
         }
         else{
             super.update(deltaTime);
