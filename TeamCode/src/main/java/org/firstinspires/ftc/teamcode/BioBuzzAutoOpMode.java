@@ -21,6 +21,7 @@ import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 
+import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.pedro.HamFollower;
 
 @Autonomous(name = "Auto: All", group = "A")
@@ -44,6 +45,8 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
     public static final long VIA_TUNNEL = 0;
     public static final long BLUE = (1L << 62);
     public static final long RED = 0;
+
+    protected static final int SHOOT_MS = 2000;
 
     protected static final double OFF_ANGLE_SHOT_RPM = 3220.0;
     protected static final double SHOT_RPM = 3000.0;
@@ -219,6 +222,18 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
         return (VIA_OUTSIDE & config) != 0;
     }
 
+    public Path fastLine(Pose currentPose, Pose nextPose, double endT){
+        return line(currentPose, nextPose)
+                .linear(currentPose, nextPose, endT)
+                .with(
+                        Constants.foresightConfig.parametricTConstraint.at(0.08),      // Trigger parametric end at t = 0.92 (default 0.025 -> t = 0.975)
+                        Constants.foresightConfig.translationalConstraint.at(2.0),     // Allow 2.0 in position error (default 0.1 in)
+                        Constants.foresightConfig.headingConstraint.at(Math.toRadians(5.0)), // Allow 5° heading error (default 0.4°)
+                        Constants.foresightConfig.velocityConstraint.at(15.0),         // Allow moving up to 15 in/s at handoff (default 0.1 in/s)
+                        Constants.foresightConfig.timeoutConstraint.at(0.0)            // Don't linger to settle once t-threshold is met (default 100 ms)
+                );
+    }
+
     // Red is on the left side when facing from the audience and contains 0,0
     // Blue is on the right side when facing from the audience and contains (144, 144)
     @Override
@@ -348,36 +363,30 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
             step = 10;
             Pose currentPose = motion.follower.pose();
             Pose nextPose = farFlowerBackoffPose;
-            return follow(motion.follower, line(currentPose, nextPose).linear(currentPose, nextPose, turnEndFraction));
+            return follow(motion.follower, fastLine(currentPose, nextPose, turnEndFraction));
         });
         Command driveToPark = lazy(() -> {
             step = 7;
             Pose currentPose = motion.follower.pose();
             Pose nextPose = parkPose;
-            return follow(motion.follower, line(currentPose, nextPose).linear(currentPose, nextPose, turnEndFraction));
-        });
-        Command driveToParkExtra = lazy(() -> {
-            step = 7;
-            Pose currentPose = motion.follower.pose();
-            Pose nextPose = parkExtraPose;
-            return follow(motion.follower, line(currentPose, nextPose).linear(currentPose, nextPose, turnEndFraction));
+            return follow(motion.follower, fastLine(currentPose, nextPose, turnEndFraction));
         });
         Command driveToNonFlowerTravel = lazy(() -> {
             step = 18;
             Pose currentPose = motion.follower.pose();
             Pose nextPose = nonFlowerSafeTravelPose;
-            return follow(motion.follower, line(currentPose, nextPose).linear(currentPose, nextPose, 0.05));
+            return follow(motion.follower, fastLine(currentPose, nextPose, 0.05));
         });
         Command driveToFlowerTravel = lazy(() -> {
             step = 19;
             Pose currentPose = motion.follower.pose();
             Pose nextPose = flowerSafeTravelPose;
-            return follow(motion.follower, line(currentPose, nextPose).linear(currentPose, nextPose, 0.05));
+            return follow(motion.follower, fastLine(currentPose, nextPose, 0.05));
         });
         Command driveToGarden = lazy(() -> {
             step = 4;
             Pose currentPose = motion.follower.pose();
-            Path dynamicPath = line(currentPose, closeFlowerPose).linear(currentPose, closeFlowerPose, turnEndFraction);
+            Path dynamicPath = fastLine(currentPose, closeFlowerPose, turnEndFraction);
             return follow(motion.follower, dynamicPath);
         });
         
@@ -400,7 +409,7 @@ public class BioBuzzAutoOpMode extends AutoOpMode {
         Command runLauncher = startFlywheel.until(() -> launcher.launchReady());
         // Feed slower than the intake so the flywheel recovers between balls (see Intake)
         Command startPollenFeed = instant(() -> intake.setPollenPower(Intake.POLLEN_LAUNCH_POWER));
-        Command launchAll = sequential(stopAllIntakes, runLauncher, allowAll, startPollenFeed, waitMs(2500), stopAll, stopAllIntakes, standbyFlywheel);
+        Command launchAll = sequential(stopAllIntakes, runLauncher, allowAll, startPollenFeed, waitMs(SHOOT_MS), stopAll, stopAllIntakes, standbyFlywheel);
         Command flowerShotDelay = waitMs(FLOWER_SHOT_DELAY_MS).until(() -> eye.flowerup());
 
         Command zeroSwerve = race(repeat(instant(() -> ((HamFollower) motion.follower).zero()), 1000),

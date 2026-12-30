@@ -94,7 +94,7 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
             step = 7;
             Pose currentPose = motion.follower.pose();
             Pose nextPose = parkPose;
-            return follow(motion.follower, line(currentPose, nextPose).linear(currentPose, nextPose, 0.5));
+            return follow(motion.follower, fastLine(currentPose, nextPose, 0.5));
         });
         Command driveToParkExtra = lazy(() -> {
             step = 7;
@@ -120,7 +120,7 @@ public class BioBuzzFlowerAutoOpMode extends BioBuzzAutoOpMode {
         Command runLauncher = startFlywheel.until(() -> launcher.launchReady());
         // Feed slower than the intake so the flywheel recovers between balls (see Intake)
         Command startPollenFeed = instant(() -> intake.setPollenPower(Intake.POLLEN_LAUNCH_POWER-0.05));
-        Command launchAll = sequential(stopAllIntakes, runLauncher, allowAll, startPollenFeed, waitMs(2000), stopAll, stopAllIntakes, standbyFlywheel);
+        Command launchAll = sequential(stopAllIntakes, runLauncher, allowAll, startPollenFeed, waitMs(SHOOT_MS), stopAll, stopAllIntakes, standbyFlywheel);
 
         Command zeroSwerve = race(repeat(instant(() -> ((HamFollower) motion.follower).zero()), 1000),
                 waitMs(ZERO_DURATION_MS));

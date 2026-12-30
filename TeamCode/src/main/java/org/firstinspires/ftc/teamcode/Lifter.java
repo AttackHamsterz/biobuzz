@@ -2,15 +2,14 @@ package org.firstinspires.ftc.teamcode;
 
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
-
 public class Lifter extends RobotPart{
-    private static final double UP_KP = 0.005;
+
+    private static final double UP_KP = 0.01;
     private static final double UP_KI = 0.0;
     private static final double UP_KD = 0.0;
     private static final double UP_KF = 0.05;
@@ -18,12 +17,21 @@ public class Lifter extends RobotPart{
     private static final double DOWN_KP = 0.003;
     private static final double DOWN_KI = 0.0;
     private static final double DOWN_KD = 0.0;
-    private static final double DOWN_KF = 0.01;
+    private static final double DOWN_KF = 0.001;
 
-    private static final int DOWN_TICKS = 2;
-    private static final int UP_TICKS = 160;
+    private static final double MAX_INTEGRAL = 0.1;
+    private static final double INTEGRAL_ZONE = 50.0;
+
+    private static final int DOWN_TICKS = 0;
+    private static final int UP_TICKS = 260;
 
     private final DcMotorEx liftMotor;
+
+    private final ElapsedTime timer = new ElapsedTime();
+    private int targetPosition = 0;
+    private double lastError = 0.0;
+    private double integralSum = 0.0;
+    private double lastTime = 0.0;
 
     public Lifter(StandardSetupOpMode ssom){
         this.ssom = ssom;
@@ -32,45 +40,59 @@ public class Lifter extends RobotPart{
         liftMotor.setMode(DcMotorEx.RunMode.STOP_AND_RESET_ENCODER);
         liftMotor.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
         liftMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        liftMotor.setPower(0);
     }
 
     public void lift(){
-        liftMotor.setMode(DcMotorEx.RunMode.STOP_AND_RESET_ENCODER);
-        liftMotor.setMode(DcMotorEx.RunMode.RUN_TO_POSITION);
-        liftMotor.setTargetPosition(UP_TICKS);
-        liftMotor.setPower(1.0);
+        targetPosition = UP_TICKS;
     }
 
     public void drop(){
-        liftMotor.setTargetPosition(DOWN_TICKS);
-        liftMotor.setPower(0.3);
-
-        // Schedule a thread to kill all power
-        ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
-        scheduler.schedule(() -> {
-            liftMotor.setPower(0);
-            scheduler.shutdown(); // Shut down the thread so the JVM can exit
-        }, 800, TimeUnit.MILLISECONDS);
+        targetPosition = DOWN_TICKS;
     }
 
     @Override
     public void init() {
-
+        targetPosition = 0;
     }
 
     @Override
     public void start(){
-
+        timer.reset();
+        lastTime = timer.seconds();
     }
 
     @Override
     public void loop() {
-        if( ssom.launcher.isFlowerMode()){
-            if(ssom.gamepad1.left_bumper)
-                liftMotor.setTargetPosition(UP_TICKS);
-            if(ssom.gamepad1.right_bumper)
-                liftMotor.setTargetPosition(UP_TICKS);
+        if(!ssom.ignoreGamepad){
+            // Time
+            double currentTime = timer.seconds();
+            double dt = currentTime = lastTime;
+            lastTime = currentTime;
+
+            // Position and error
+            int currentPosition = liftMotor.getCurrentPosition();
+            double error = targetPosition - currentPosition;
+
+            // Proportional
+            double pTerm = error * ((targetPosition == DOWN_TICKS) ? DOWN_KP : UP_KP);
+
+            // Integral
+            double iTerm = 0.0;
+            if (Math.abs(error) < INTEGRAL_ZONE) {
+                iTerm *= Range.clip(((targetPosition == DOWN_TICKS) ? DOWN_KI : UP_KI) * error * dt, -MAX_INTEGRAL, MAX_INTEGRAL);
+            }
+
+            // Derivative (change in error over time)
+            double derivative = (error - lastError) / dt;
+            double dTerm = ((targetPosition == DOWN_TICKS) ? DOWN_KD : UP_KD) * derivative;
+            lastError = error;
+
+            // Feedforward
+            double fTerm = ((targetPosition == DOWN_TICKS) ? DOWN_KF : UP_KF);
+
+            // Combine and clamp to valid motor power range
+            double output = Range.clip(pTerm + iTerm + dTerm + fTerm, -0.15, 1.0);
+            liftMotor.setPower(output);
         }
     }
 
