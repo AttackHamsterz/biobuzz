@@ -75,6 +75,12 @@ public class SwerveStorage {
         }
     }
 
+    /** Deletes the saved state, so the next INIT uses Constants.java. @return true if none are left */
+    public static boolean clearState(){
+        File file = AppUtil.getInstance().getSettingsFile(STATE_FILE_NAME);
+        return !file.exists() || file.delete();
+    }
+
     /** Where a pod sits in the FL, FR, BL, BR arrays, by its hardware name. -1 if unknown. */
     public static int podIndex(String podName){
         return Arrays.asList("frontLeft", "frontRight", "backLeft", "backRight").indexOf(podName);

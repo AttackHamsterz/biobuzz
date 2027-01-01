@@ -24,8 +24,6 @@ public class SwerveCalibrationOpMode extends OpMode {
     private Pod blPod;
     private Pod brPod;
     private Follower follower;
-    private boolean pressed = false;
-    private boolean zeroed = false;     // b was pressed, so there are new zeros to save
     private String saveStatus = "";
     private HamSwerve swerve;
 
@@ -42,13 +40,15 @@ public class SwerveCalibrationOpMode extends OpMode {
         private double maxVoltage;
         public int encoderCount;
         public double angle = 0;
+        public boolean minmax = false;
+        public boolean verbose = false;
 
-        public Pod(GearedCoaxialPod pod, double zeroVoltage, double minVoltage, double maxVoltage){
+        public Pod(GearedCoaxialPod pod, double zeroVoltage){
             // Hardware mapping
             this.pod = pod;
             this.zeroVoltage = zeroVoltage;
-            this.minVoltage = minVoltage;
-            this.maxVoltage = maxVoltage;
+            this.minVoltage = zeroVoltage;
+            this.maxVoltage = zeroVoltage;
         }
 
         public void update() {
@@ -63,23 +63,24 @@ public class SwerveCalibrationOpMode extends OpMode {
                 maxVoltage = voltage;
         }
 
+        public void zero(){
+            zeroVoltage = pod.getVoltage();
+        }
+
         public void getTelemetry(Telemetry telemetry, String prefix){
-            boolean verbose = false;
             telemetry.addData(prefix + " zeroVoltage", zeroVoltage);
             telemetry.addData(prefix + " currVoltage", pod.getVoltage());
-            if(verbose) {
+            if(minmax) {
                 telemetry.addData(prefix + " min", minVoltage);
                 telemetry.addData(prefix + " max", maxVoltage);
+            }
+            if(verbose) {
                 telemetry.addData(prefix + " startAngle", pod.getStartAngleFraction() * 360.0);
                 telemetry.addData(prefix + " angle", angle);
                 telemetry.addData(prefix + " count", encoderCount);
                 telemetry.addData(prefix + " tpower", pod.targetPower);
                 telemetry.addData(prefix + " tangle", pod.targetAngle);
             }
-        }
-
-        public void zero(){
-            zeroVoltage = pod.getVoltage();
         }
     }
 
@@ -94,7 +95,6 @@ public class SwerveCalibrationOpMode extends OpMode {
         }
 
         // Setup swerve pods
-        double ds = 0.1;
         GearedCoaxialPod flGPod = new GearedCoaxialPod(hardwareMap, Constants.frontLeft);
         GearedCoaxialPod frGPod = new GearedCoaxialPod(hardwareMap, Constants.frontRight);
         GearedCoaxialPod blGPod = new GearedCoaxialPod(hardwareMap, Constants.backLeft);
@@ -106,10 +106,10 @@ public class SwerveCalibrationOpMode extends OpMode {
 
         double[] zeroes = SwerveStorage.loadZeroes();
         saveStatus = "Zeros in use: " + SwerveStorage.zeroSource();
-        flPod = new Pod(flGPod, zeroes[0], Constants.FRONT_LEFT_MIN+ds, Constants.FRONT_LEFT_MAX-ds);
-        frPod = new Pod(frGPod, zeroes[1], Constants.FRONT_RIGHT_MIN+ds, Constants.FRONT_RIGHT_MAX-ds);
-        blPod = new Pod(blGPod, zeroes[2], Constants.BACK_LEFT_MIN+ds, Constants.BACK_LEFT_MAX-ds);
-        brPod = new Pod(brGPod, zeroes[3], Constants.BACK_RIGHT_MIN+ds, Constants.BACK_RIGHT_MAX-ds);
+        flPod = new Pod(flGPod, zeroes[0]);
+        frPod = new Pod(frGPod, zeroes[1]);
+        blPod = new Pod(blGPod, zeroes[2]);
+        brPod = new Pod(brGPod, zeroes[3]);
 
         swerve = new HamSwerve(hardwareMap, Constants.driveConfig,
                 blGPod, flGPod, brGPod, frGPod);
@@ -139,39 +139,27 @@ public class SwerveCalibrationOpMode extends OpMode {
             hub.clearBulkCache();
         }
 
-        if(gamepad1.b){
-            if(!pressed){
-                flPod.zero();
-                frPod.zero();
-                blPod.zero();
-                brPod.zero();
-                zeroed = true;
-                saveStatus = "New zeros NOT saved. Press left bumper to save";
-                pressed = true;
-            }
-        }else if(gamepad1.a){
-            if(!pressed){
-                flPod.pod.init();
-                frPod.pod.init();
-                blPod.pod.init();
-                brPod.pod.init();
-                pressed = true;
-            }
-        }else if(gamepad1.left_bumper){
-            if(!pressed){
-                saveZeros();
-                pressed = true;
-            }
-        }else if(gamepad1.x && gamepad1.right_bumper){
-            // Needs both, so one stray press can't delete good zeros
-            if(!pressed){
-                zeroed = false;
-                saveStatus = SwerveStorage.clearZeroes()
-                        ? "Saved zeros DELETED. Stop and INIT to use Constants.java" : "DELETE FAILED";
-                pressed = true;
-            }
-        }else{
-            pressed = false;
+        if(gamepad1.aWasPressed()){
+            flPod.zero();
+            frPod.zero();
+            brPod.zero();
+            blPod.zero();
+            saveZeros();
+        }
+        else if (gamepad1.bWasPressed()){
+            flPod.minmax = !flPod.minmax;
+            frPod.minmax = !frPod.minmax;
+            brPod.minmax = !brPod.minmax;
+            blPod.minmax = !blPod.minmax;
+        }
+        else if (gamepad1.yWasPressed()){
+            flPod.verbose = !flPod.verbose;
+            frPod.verbose = !frPod.verbose;
+            brPod.verbose = !brPod.verbose;
+            blPod.verbose = !blPod.verbose;
+        }
+        else if (gamepad1.rightBumperWasPressed()){
+            SwerveStorage.clearState();
         }
 
         double f = -gamepad1.left_stick_y * Constants.TESTING_POWER_LIMIT;    // Up on stick is negative but we want the robot to go forward (positive y)
@@ -194,7 +182,7 @@ public class SwerveCalibrationOpMode extends OpMode {
             brPod.pod.setDrivePower(f);
             brPod.pod.setServoPower(-l);
         }
-        else if(gamepad1.y)
+        else if(gamepad1.x)
         {
             swerve.zero();
         }
@@ -212,44 +200,27 @@ public class SwerveCalibrationOpMode extends OpMode {
     }
 
     private void saveZeros() {
-        if(!zeroed) {
-            saveStatus = "Nothing to save. Align the wheels and press b/circle first";
-            return;
-        }
         // An unplugged encoder reads about 0 V
         for (Pod p : new Pod[]{flPod, frPod, blPod, brPod}) {
             if(p.zeroVoltage < 0.005) {
-                saveStatus = "NOT SAVED: " + p.pod.name() + " reads 0 V. Check its encoder cable";
+                saveStatus = "NOT SAVED: " + p.pod.name() + " reads 0 V. Check encoder cables";
                 return;
             }
         }
         boolean saved = SwerveStorage.saveZeroes(flPod.zeroVoltage, frPod.zeroVoltage,
                 blPod.zeroVoltage, brPod.zeroVoltage);
-        saveStatus = saved ? "Zeros SAVED. Stop and INIT to use them" : "SAVE FAILED";
+        saveStatus = saved ? "Zeros SAVED. Stop and INIT to check them" : "SAVE FAILED";
     }
 
     public void getTelemetry(Telemetry telemetry) {
         telemetry.addLine(saveStatus);
-        if(gamepad1.x) {
-            telemetry.addLine("Left stick left turns wheels counterclockwise from above");
-            telemetry.addLine("Left stick forward spins wheels forward");
-            telemetry.addLine("Flip directions in software if they do not behave");
-            telemetry.addLine("Align wheels (gears face same direction +x).  Press b/circle for zeroVoltage");
-            telemetry.addLine("Then press left bumper to save the zeros on the hub, stop, and INIT again");
-            telemetry.addLine("Hold x/square and press right bumper to delete the saved zeros (back to Constants.java)");
-            telemetry.addLine("Press a/x for new initAngle (uses the zeros loaded at INIT)");
-            telemetry.addLine("Press y, triangle to absolute zero wheel positions");
-        }
-        else {
-            telemetry.addLine("Press square/x for help");
-            flPod.getTelemetry(telemetry, "frontLeft");
-            frPod.getTelemetry(telemetry, "frontRight");
-            blPod.getTelemetry(telemetry, "backLeft");
-            brPod.getTelemetry(telemetry, "backRight");
-            telemetry.addData("lsx", gamepad1.left_stick_x);
-            telemetry.addData("lsy", gamepad1.left_stick_y);
-            telemetry.addData("rsx", gamepad1.right_stick_x);
-        }
+        telemetry.addLine("Align wheels with tool so gears are all facing right (while facing robot front)");
+        telemetry.addLine("x saves zeroVoltage, circle min/max, triangle verbose");
+        telemetry.addLine("Right bumper deletes position file from robot");
+        flPod.getTelemetry(telemetry, "frontLeft");
+        frPod.getTelemetry(telemetry, "frontRight");
+        blPod.getTelemetry(telemetry, "backLeft");
+        brPod.getTelemetry(telemetry, "backRight");
         telemetry.update();
     }
 }
