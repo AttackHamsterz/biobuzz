@@ -61,7 +61,9 @@ public class BallStopper extends RobotPart {
                     || ssom.gamepad2.right_bumper || ssom.gamepad2.left_bumper;
             boolean flyReady = ssom.launcher.launchReady();
             long nowMs = System.currentTimeMillis();
-            if (!launchHeld)
+            // While Motion is driving into shooting range, hold the shot and don't start the override.
+            boolean ranging = !ssom.launcher.isFlowerMode() && ssom.motion != null && ssom.motion.isRanging();
+            if (!launchHeld || ranging)
                 readySinceMs = -1;
             else if (flyReady && readySinceMs < 0)
                 readySinceMs = nowMs;
@@ -71,7 +73,7 @@ public class BallStopper extends RobotPart {
                 launching = false;
                 graceFired = false;
             }
-            else if (!launching && flyReady && (aimOk || grace)) {
+            else if (!launching && !ranging && flyReady && (aimOk || grace)) {
                 launching = true;
                 graceFired = !aimOk;
             }

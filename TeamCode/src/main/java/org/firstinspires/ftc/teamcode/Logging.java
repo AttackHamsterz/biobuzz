@@ -8,7 +8,7 @@ package org.firstinspires.ftc.teamcode;
  * since the log is the point of running them.
  */
 public final class Logging {
-    public static final boolean ON = false;
+    public static final boolean ON = true;
 
     private Logging() {
     }

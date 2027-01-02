@@ -102,8 +102,24 @@ public class Launcher extends RobotPart{
     // RPM calculations
     private double currentRPM;
     private double flowerRPM;
-    private double nectarRPM = 3350;
+    private double nectarRPM = 3350;    // used when the camera hasn't seen the hive this hold
     private double pollenRPM = 3250;
+    private double nectarTrim = 0;      // driver's A/Y adjustment, added to the table or fixed RPM
+    private double pollenTrim = 0;
+
+    // TeleOp hive shots: {HiveDist in inches, target RPM}, nearest first. Straight line between
+    // points; past either end, that end's RPM. Add a row to add a tested distance.
+    private static final double[][] POLLEN_TABLE = {{17.8, 3050}, {34.3, 3350}};
+    private static final double[][] NECTAR_TABLE = {{19.2, 3400}, {22.8, 3475}, {33.8, 3600}};
+    // {nearest, farthest} inches auto-drive leaves alone. 2027-01-01 tests: pollen made 14/15 from
+    // 20-22 in but 5/16 from 31-35; nectar's best was 23 in. Backing up rolls 1-2 in past its stop, so 17 ends at 18-19.
+    private static final double[] POLLEN_ZONE = {17, 28};
+    private static final double[] NECTAR_ZONE = {17, 28};
+    private static final int SHOT_MAX_AGE_MS = 750;       // ignore camera readings older than this
+    private static final double SHOT_MAX_JUMP_IN = 8.0;   // bigger jumps are likely the other cell's tags...
+    private static final int SHOT_JUMP_HOLD_MS = 500;     // ...so ignore them unless they last this long
+    private volatile double shotDistanceIn = Double.NaN;  // distance used for the RPM, NaN = none yet
+    private long shotSeenNs;
 
     public Launcher(StandardSetupOpMode ssom){
         this.ssom = ssom;
@@ -279,6 +295,41 @@ public class Launcher extends RobotPart{
         }
     }
 
+    /** RPM for a distance from one of the tables above. */
+    private static double tableRPM(double[][] table, double distanceIn) {
+        if (distanceIn <= table[0][0]) return table[0][1];
+        for (int i = 1; i < table.length; i++) {
+            if (distanceIn <= table[i][0]) {
+                double frac = (distanceIn - table[i - 1][0]) / (table[i][0] - table[i - 1][0]);
+                return table[i - 1][1] + frac * (table[i][1] - table[i - 1][1]);
+            }
+        }
+        return table[table.length - 1][1];
+    }
+
+    /** Takes the latest camera distance. If the tags drop out mid-hold, the last one is kept. */
+    private void updateShotDistance() {
+        Eye.AimMeasurement m = (ssom.eye == null) ? null : ssom.eye.getAimMeasurement();
+        long now = System.nanoTime();
+        if (m == null || now - m.captureNs > SHOT_MAX_AGE_MS * 1_000_000L) return;
+        boolean jumped = Math.abs(m.distanceIn - shotDistanceIn) > SHOT_MAX_JUMP_IN; // false while NaN
+        if (jumped && now - shotSeenNs < SHOT_JUMP_HOLD_MS * 1_000_000L) return;
+        shotDistanceIn = m.distanceIn;
+        shotSeenNs = now;
+    }
+
+    /** Table RPM for the current distance, or fixedRPM if the hive hasn't been seen this hold. */
+    private double shotRPM(double[][] table, double fixedRPM) {
+        updateShotDistance();
+        return Double.isNaN(shotDistanceIn) ? fixedRPM : tableRPM(table, shotDistanceIn);
+    }
+
+    /** Filtered distance used for the table RPM this hold (inches), NaN = none yet. For Motion. */
+    public double getShotDistanceIn() { return shotDistanceIn; }
+
+    /** {nearest, farthest} shooting distance for the ball (inches). */
+    public double[] getShotRangeIn(boolean nectar) { return nectar ? NECTAR_ZONE : POLLEN_ZONE; }
+
     public void setVelocityRPM(double velocityRPM) {
         if (!isFlowerMode()) {
             targetVelocityRPM = Range.clip(velocityRPM, MIN_RPM, MAX_RPM);
@@ -313,20 +364,22 @@ public class Launcher extends RobotPart{
             // Shooting
             if ( ssom.gamepad1.right_bumper) {
                 if(ssom.gamepad1.aWasPressed())
-                    nectarRPM -= 50;
+                    nectarTrim -= 50;
                 if(ssom.gamepad1.yWasPressed())
-                    nectarRPM += 50;
-                ssom.launcher.setVelocityRPM(nectarRPM);
+                    nectarTrim += 50;
+                ssom.launcher.setVelocityRPM(shotRPM(NECTAR_TABLE, nectarRPM) + nectarTrim);
             }
             else if (ssom.gamepad1.left_bumper) {
                 if(ssom.gamepad1.aWasPressed())
-                    pollenRPM -= 50;
+                    pollenTrim -= 50;
                 if(ssom.gamepad1.yWasPressed())
-                    pollenRPM += 50;
-                ssom.launcher.setVelocityRPM(pollenRPM);
+                    pollenTrim += 50;
+                ssom.launcher.setVelocityRPM(shotRPM(POLLEN_TABLE, pollenRPM) + pollenTrim);
             }
-            else
+            else {
+                shotDistanceIn = Double.NaN; // next hold starts fresh
                 ssom.launcher.idle();
+            }
 
             // Switch modes
             if(ssom.gamepad2.touchpadWasPressed()){
@@ -400,6 +453,8 @@ public class Launcher extends RobotPart{
         if((DEBUG & 16) != 0) {
             // TURRET: telemetry.addData("targetLaunchAngle", launchAngleDegrees);
             // TURRET: telemetry.addData("launchAngle", getLaunchAngleDegrees());
+            telemetry.addData("ShotDist", Double.isNaN(shotDistanceIn) ? "none (fixed RPM)" : String.format("%.1f in", shotDistanceIn));
+            telemetry.addData("Trim nectar / pollen", "%.0f / %.0f", nectarTrim, pollenTrim);
             telemetry.addData("launchTargetVelocityRPM", targetVelocityRPM);
             telemetry.addData("launchInterimVelocityRPM", interimVelocityRPM);
             telemetry.addData("launchCurrentVelocityRPM", currentVelocityRPM);
